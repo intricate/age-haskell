@@ -48,7 +48,6 @@ module Crypto.Age.MlKem768X25519.Kem
   , encapKeySize
   , decapKeySize
   , ciphertextSize
-  , sharedSecretSize
   , randomnessSize
   ) where
 
@@ -87,10 +86,6 @@ decapKeySize = 32
 -- public key).
 ciphertextSize :: Int
 ciphertextSize = 1120
-
--- | Size in bytes of a 'KemSharedSecret'.
-sharedSecretSize :: Int
-sharedSecretSize = 32
 
 -- | Size in bytes of the 'KemRandomness' consumed by 'encapWith'.
 randomnessSize :: Int
