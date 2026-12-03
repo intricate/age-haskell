@@ -55,6 +55,7 @@ library
                        Crypto.Age.Identity
                        Crypto.Age.Identity.Stanza
                        Crypto.Age.Key
+                       Crypto.Age.MlKem768X25519.Hpke
                        Crypto.Age.MlKem768X25519.Kem
                        Crypto.Age.Payload.Ciphertext
                        Crypto.Age.Payload.Counter
@@ -116,6 +117,7 @@ test-suite age-test
                        Test.Crypto.Age.Key
                        Test.Crypto.Age.Key.Gen
                        Test.Crypto.Age.Key.Render
+                       Test.Crypto.Age.MlKem768X25519.Hpke
                        Test.Crypto.Age.MlKem768X25519.Kem
                        Test.Crypto.Age.MlKem768X25519.Kem.Gen
                        Test.Crypto.Age.MlKem768X25519.Kem.Vectors
