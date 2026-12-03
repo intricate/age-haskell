@@ -165,8 +165,11 @@ encryptPayloadChunk payloadKey counter chunk = do
       nonce :: ChaCha20Poly1305.Nonce
       nonce = toChaCha20Poly1305Nonce isFinalChunk counter
 
+      key :: ChaCha20Poly1305.Key
+      key = Crypto.throwCryptoError $ ChaCha20Poly1305.key (payloadKeyToBytes payloadKey)
+
       st :: ChaCha20Poly1305.State
-      st = Crypto.throwCryptoError $ ChaCha20Poly1305.initialize (payloadKeyToBytes payloadKey) nonce
+      st = ChaCha20Poly1305.initialize key nonce
 
       ciphertext :: ByteString
       st2 :: ChaCha20Poly1305.State
@@ -457,8 +460,11 @@ decryptPayloadChunk payloadKey counter chunk = do
 
   let nonce = toChaCha20Poly1305Nonce isFinalChunk counter
 
+      key :: ChaCha20Poly1305.Key
+      key = Crypto.throwCryptoError $ ChaCha20Poly1305.key (payloadKeyToBytes payloadKey)
+
       st :: ChaCha20Poly1305.State
-      st = Crypto.throwCryptoError $ ChaCha20Poly1305.initialize (payloadKeyToBytes payloadKey) nonce
+      st = ChaCha20Poly1305.initialize key nonce
 
       plaintext :: ByteString
       st2 :: ChaCha20Poly1305.State

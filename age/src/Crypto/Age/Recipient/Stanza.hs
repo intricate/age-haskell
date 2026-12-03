@@ -78,14 +78,17 @@ wrapFileKeyForScryptRecipient r fk = do
           , Scrypt.outputLength = 32
           }
 
-      wrapKey :: ScrubbedBytes
-      wrapKey = Scrypt.generate params passphrase salt
+      wrapKeyBs :: ScrubbedBytes
+      wrapKeyBs = Scrypt.generate params passphrase salt
+
+      wrapKey :: ChaCha20Poly1305.Key
+      wrapKey = Crypto.throwCryptoError $ ChaCha20Poly1305.key wrapKeyBs
 
       nonce :: ChaCha20Poly1305.Nonce
       nonce = Crypto.throwCryptoError $ ChaCha20Poly1305.nonce12 (BS.replicate 12 0x00)
 
       st :: ChaCha20Poly1305.State
-      st = Crypto.throwCryptoError $ ChaCha20Poly1305.initialize wrapKey nonce
+      st = ChaCha20Poly1305.initialize wrapKey nonce
 
       ciphertext :: ByteString
       st2 :: ChaCha20Poly1305.State
@@ -257,14 +260,17 @@ wrapFileKeyForX25519Recipient (X25519Recipient recipientPk) (X25519Identity send
   let prk :: HKDF.PRK Crypto.SHA256
       prk = HKDF.extract salt sharedSecret
 
-      wrapKey :: ScrubbedBytes
-      wrapKey = HKDF.expand prk info 32
+      wrapKeyBs :: ScrubbedBytes
+      wrapKeyBs = HKDF.expand prk info 32
+
+      wrapKey :: ChaCha20Poly1305.Key
+      wrapKey = Crypto.throwCryptoError $ ChaCha20Poly1305.key wrapKeyBs
 
       nonce :: ChaCha20Poly1305.Nonce
       nonce = Crypto.throwCryptoError $ ChaCha20Poly1305.nonce12 (BS.replicate 12 0x00)
 
       st :: ChaCha20Poly1305.State
-      st = Crypto.throwCryptoError $ ChaCha20Poly1305.initialize wrapKey nonce
+      st = ChaCha20Poly1305.initialize wrapKey nonce
 
       ciphertext :: ByteString
       st2 :: ChaCha20Poly1305.State
