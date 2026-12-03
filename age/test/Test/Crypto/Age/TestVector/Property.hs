@@ -27,7 +27,7 @@ import Test.Crypto.Age.TestVector.Header
   ( Compressed (..), Expect (..), Header (..), headerParser )
 
 testVectorDirectory :: FilePath
-testVectorDirectory = "test/test-vectors"
+testVectorDirectory = "test/test-vectors/age"
 
 getTestVectorFileNames :: IO [FilePath]
 getTestVectorFileNames = do

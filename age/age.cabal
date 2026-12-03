@@ -25,7 +25,8 @@ extra-source-files:
   README.md
   test/golden/**/*.bin
   test/golden/**/*.txt
-  test/test-vectors/*.test
+  test/test-vectors/age/*.test
+  test/test-vectors/xwing/*.json
 extra-doc-files:     CHANGELOG.md
 
 library
@@ -54,6 +55,7 @@ library
                        Crypto.Age.Identity
                        Crypto.Age.Identity.Stanza
                        Crypto.Age.Key
+                       Crypto.Age.MlKem768X25519.Kem
                        Crypto.Age.Payload.Ciphertext
                        Crypto.Age.Payload.Counter
                        Crypto.Age.Payload.Plaintext
@@ -114,6 +116,9 @@ test-suite age-test
                        Test.Crypto.Age.Key
                        Test.Crypto.Age.Key.Gen
                        Test.Crypto.Age.Key.Render
+                       Test.Crypto.Age.MlKem768X25519.Kem
+                       Test.Crypto.Age.MlKem768X25519.Kem.Gen
+                       Test.Crypto.Age.MlKem768X25519.Kem.Vectors
                        Test.Crypto.Age.Payload.Counter.Gen
                        Test.Crypto.Age.Payload.Plaintext.Gen
                        Test.Crypto.Age.Recipient
@@ -127,6 +132,7 @@ test-suite age-test
                        Test.Golden
 
   build-depends:       base >= 4.17 && < 4.22
+                     , aeson
                      , age
                      , attoparsec
                      , base16 >= 1.0 && < 2
