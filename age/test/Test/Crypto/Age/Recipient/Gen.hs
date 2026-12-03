@@ -2,11 +2,17 @@ module Test.Crypto.Age.Recipient.Gen
   ( genScryptRecipient
   , genX25519Recipient
   , genX25519Recipients
+  , genXWingRecipient
   , genRecipients
   ) where
 
 import Crypto.Age.Recipient
-  ( Recipients (..), ScryptRecipient (..), X25519Recipient (..) )
+  ( Recipients (..)
+  , ScryptRecipient (..)
+  , X25519Recipient (..)
+  , XWingRecipient
+  , bytesToXWingRecipient
+  )
 import qualified Crypto.Error as Crypto
 import qualified Crypto.PubKey.Curve25519 as Crypto
 import Data.List.NonEmpty ( NonEmpty )
@@ -36,6 +42,17 @@ genX25519Recipients ::
   Int ->
   Gen (NonEmpty X25519Recipient)
 genX25519Recipients x = NE.fromList <$> Gen.list (Range.constant 1 x) genX25519Recipient
+
+-- | Generate an 'XWingRecipient' from arbitrary size-valid bytes.
+--
+-- The bytes are not a valid hybrid KEM encapsulation key, which is fine for
+-- exercising the byte and Bech32 codecs.
+genXWingRecipient :: Gen XWingRecipient
+genXWingRecipient = do
+  bs <- Gen.bytes (Range.singleton 1216)
+  case bytesToXWingRecipient bs of
+    Nothing -> fail "failed to generate an XWingRecipient"
+    Just r -> pure r
 
 genRecipients :: Gen Recipients
 genRecipients =

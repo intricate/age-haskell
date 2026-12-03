@@ -14,11 +14,28 @@ module Crypto.Age.Identity
   , encodeX25519Identity
   , DecodeX25519IdentityError (..)
   , decodeX25519Identity
+
+    -- ** X-Wing
+  , XWingIdentity (..)
+  , bytesToXWingIdentity
+  , xWingIdentityToBytes
+  , toXWingRecipient
+  , generateXWingIdentity
+  , encodeXWingIdentity
+  , DecodeXWingIdentityError (..)
+  , decodeXWingIdentity
   ) where
 
 import qualified Codec.Binary.Bech32 as Bech32
 import Control.Monad ( when )
-import Crypto.Age.Recipient ( X25519Recipient (..) )
+import Crypto.Age.MlKem768X25519.Kem
+  ( KemDecapKey
+  , bytesToKemDecapKey
+  , generateKemKeyPair
+  , kemDecapKeyToBytes
+  , kemDecapToEncap
+  )
+import Crypto.Age.Recipient ( X25519Recipient (..), XWingRecipient (..) )
 import Crypto.Age.Scrypt ( Passphrase, WorkFactor )
 import qualified Crypto.Error as Crypto
 import qualified Crypto.PubKey.Curve25519 as Curve25519
@@ -115,6 +132,80 @@ decodeX25519Identity t = do
       Just bs -> Right bs
   case bytesToX25519Identity (BA.convert dpBs) of
     Nothing -> Left DecodeX25519IdentityInvalidSecretKeySizeError
+    Just i -> Right i
+
+-- | [X-Wing identity](https://c2sp.org/age@v1.1.0).
+--
+-- Note that this type's 'Eq' instance performs a constant-time equality check.
+newtype XWingIdentity = XWingIdentity
+  { unXWingIdentity :: KemDecapKey }
+  deriving newtype (Show, Eq)
+
+-- | Construct an 'XWingIdentity' from a hybrid KEM decapsulation key seed.
+--
+-- If the provided byte string does not have a length of 32, 'Nothing' is
+-- returned.
+bytesToXWingIdentity :: ScrubbedBytes -> Maybe XWingIdentity
+bytesToXWingIdentity = fmap XWingIdentity . bytesToKemDecapKey
+
+-- | Get the raw seed bytes associated with an 'XWingIdentity'.
+xWingIdentityToBytes :: XWingIdentity -> ScrubbedBytes
+xWingIdentityToBytes = kemDecapKeyToBytes . unXWingIdentity
+
+-- | Get the 'XWingRecipient' which corresponds to the given 'XWingIdentity'.
+toXWingRecipient :: XWingIdentity -> XWingRecipient
+toXWingRecipient (XWingIdentity dk) = XWingRecipient (kemDecapToEncap dk)
+
+-- | Randomly generate an 'XWingIdentity'.
+generateXWingIdentity :: IO XWingIdentity
+generateXWingIdentity = XWingIdentity . fst <$> generateKemKeyPair
+
+-- | Bech32 human-readable part for an 'XWingIdentity'.
+xWingIdentityBech32Hrp :: Bech32.HumanReadablePart
+xWingIdentityBech32Hrp =
+  case Bech32.humanReadablePartFromText "AGE-SECRET-KEY-PQ-" of
+    Left _ -> error "xWingIdentityBech32Hrp: impossible: \"AGE-SECRET-KEY-PQ-\" is an invalid HRP"
+    Right hrp -> hrp
+
+-- | Encode an 'XWingIdentity' as
+-- [Bech32](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki).
+encodeXWingIdentity :: XWingIdentity -> Either Bech32.EncodingError Text
+encodeXWingIdentity i =
+  T.toUpper
+    <$> Bech32.encode
+      xWingIdentityBech32Hrp
+      (Bech32.dataPartFromBytes . BA.convert $ xWingIdentityToBytes i)
+
+-- | Error decoding an 'XWingIdentity' from Bech32.
+data DecodeXWingIdentityError
+  = -- | Bech32 decoding error.
+    DecodeXWingIdentityBech32DecodingError !Bech32.DecodingError
+  | -- | Invalid Bech32 human-readable part.
+    DecodeXWingIdentityInvalidHumanReadablePartError
+      -- | Expected Bech32 human-readable part.
+      !Bech32.HumanReadablePart
+      -- | Actual Bech32 human-readable part.
+      !Bech32.HumanReadablePart
+  | -- | Invalid Bech32 data part.
+    DecodeXWingIdentityInvalidDataPartError
+  | -- | Invalid hybrid KEM decapsulation key seed size.
+    DecodeXWingIdentityInvalidSeedSizeError
+  deriving stock (Show, Eq)
+
+-- | Decode an 'XWingIdentity' from
+-- [Bech32](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki).
+decodeXWingIdentity :: Text -> Either DecodeXWingIdentityError XWingIdentity
+decodeXWingIdentity t = do
+  (hrp, dp) <- first DecodeXWingIdentityBech32DecodingError (Bech32.decode t)
+  when
+    (xWingIdentityBech32Hrp /= hrp)
+    (Left $ DecodeXWingIdentityInvalidHumanReadablePartError xWingIdentityBech32Hrp hrp)
+  dpBs <-
+    case Bech32.dataPartToBytes dp of
+      Nothing -> Left DecodeXWingIdentityInvalidDataPartError
+      Just bs -> Right bs
+  case bytesToXWingIdentity (BA.convert dpBs) of
+    Nothing -> Left DecodeXWingIdentityInvalidSeedSizeError
     Just i -> Right i
 
 -- | age identity.

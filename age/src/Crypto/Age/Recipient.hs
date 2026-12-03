@@ -11,10 +11,19 @@ module Crypto.Age.Recipient
   , encodeX25519Recipient
   , DecodeX25519RecipientError (..)
   , decodeX25519Recipient
+    -- * X-Wing
+  , XWingRecipient (..)
+  , bytesToXWingRecipient
+  , xWingRecipientToBytes
+  , encodeXWingRecipient
+  , DecodeXWingRecipientError (..)
+  , decodeXWingRecipient
   ) where
 
 import qualified Codec.Binary.Bech32 as Bech32
 import Control.Monad ( when )
+import Crypto.Age.MlKem768X25519.Kem
+  ( KemEncapKey, bytesToKemEncapKey, kemEncapKeyToBytes )
 import Crypto.Age.Scrypt ( Passphrase, Salt, WorkFactor )
 import qualified Crypto.Error as Crypto
 import qualified Crypto.PubKey.Curve25519 as Curve25519
@@ -101,6 +110,75 @@ decodeX25519Recipient t = do
       Just bs -> Right bs
   case bytesToX25519Recipient dpBs of
     Nothing -> Left DecodeX25519RecipientInvalidSecretKeySizeError
+    Just r -> Right r
+
+-- | [X-Wing recipient](https://c2sp.org/age@v1.1.0).
+newtype XWingRecipient = XWingRecipient
+  { -- | Recipient's hybrid KEM encapsulation key.
+    unXWingRecipient :: KemEncapKey
+  } deriving stock (Show, Eq)
+
+-- | Construct an 'XWingRecipient' from the raw bytes of a hybrid KEM
+-- encapsulation key.
+--
+-- If the provided byte string does not have a length of 1216 (the hybrid KEM
+-- encapsulation key size), 'Nothing' is returned.
+bytesToXWingRecipient :: ByteString -> Maybe XWingRecipient
+bytesToXWingRecipient = fmap XWingRecipient . bytesToKemEncapKey
+
+-- | Get the raw hybrid KEM encapsulation key bytes associated with an
+-- 'XWingRecipient'.
+xWingRecipientToBytes :: XWingRecipient -> ByteString
+xWingRecipientToBytes = kemEncapKeyToBytes . unXWingRecipient
+
+-- | Bech32 human-readable part for an 'XWingRecipient'.
+xWingRecipientBech32Hrp :: Bech32.HumanReadablePart
+xWingRecipientBech32Hrp =
+  case Bech32.humanReadablePartFromText "age1pq" of
+    Left _ -> error "xWingRecipientBech32Hrp: impossible: \"age1pq\" is an invalid HRP"
+    Right hrp -> hrp
+
+-- | Encode an 'XWingRecipient' as
+-- [Bech32](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki).
+--
+-- The encapsulation key exceeds the BIP173 length limit, so this uses the
+-- length-unlimited Bech32 encoding.
+encodeXWingRecipient :: XWingRecipient -> Text
+encodeXWingRecipient r =
+  Bech32.encodeLenient
+    xWingRecipientBech32Hrp
+    (Bech32.dataPartFromBytes $ xWingRecipientToBytes r)
+
+-- | Error decoding an 'XWingRecipient' from Bech32.
+data DecodeXWingRecipientError
+  = -- | Bech32 decoding error.
+    DecodeXWingRecipientBech32DecodingError !Bech32.DecodingError
+  | -- | Invalid Bech32 human-readable part.
+    DecodeXWingRecipientInvalidHumanReadablePartError
+      -- | Expected Bech32 human-readable part.
+      !Bech32.HumanReadablePart
+      -- | Actual Bech32 human-readable part.
+      !Bech32.HumanReadablePart
+  | -- | Invalid Bech32 data part.
+    DecodeXWingRecipientInvalidDataPartError
+  | -- | Invalid hybrid KEM encapsulation key size.
+    DecodeXWingRecipientInvalidEncapsulationKeySizeError
+  deriving stock (Show, Eq)
+
+-- | Decode an 'XWingRecipient' from
+-- [Bech32](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki).
+decodeXWingRecipient :: Text -> Either DecodeXWingRecipientError XWingRecipient
+decodeXWingRecipient t = do
+  (hrp, dp) <- first DecodeXWingRecipientBech32DecodingError (Bech32.decodeLenient t)
+  when
+    (xWingRecipientBech32Hrp /= hrp)
+    (Left $ DecodeXWingRecipientInvalidHumanReadablePartError xWingRecipientBech32Hrp hrp)
+  dpBs <-
+    case Bech32.dataPartToBytes dp of
+      Nothing -> Left DecodeXWingRecipientInvalidDataPartError
+      Just bs -> Right bs
+  case bytesToXWingRecipient dpBs of
+    Nothing -> Left DecodeXWingRecipientInvalidEncapsulationKeySizeError
     Just r -> Right r
 
 -- | Collection of age file recipients.

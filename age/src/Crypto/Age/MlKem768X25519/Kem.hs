@@ -110,7 +110,7 @@ mlKemSeedSize = 64
 -- | Hybrid KEM encapsulation key (the recipient's public key).
 newtype KemEncapKey = MkKemEncapKey
   { unKemEncapKey :: ByteString }
-  deriving newtype (Eq)
+  deriving newtype (Eq, Show)
 
 pattern KemEncapKey :: ByteString -> KemEncapKey
 pattern KemEncapKey bs <- MkKemEncapKey bs
@@ -139,7 +139,7 @@ kemEncapKeyToBytes = unKemEncapKey
 -- Note that this type's 'Eq' instance performs a constant-time equality check.
 newtype KemDecapKey = MkKemDecapKey
   { unKemDecapKey :: ScrubbedBytes }
-  deriving newtype (Eq)
+  deriving newtype (Eq, Show)
 
 pattern KemDecapKey :: ScrubbedBytes -> KemDecapKey
 pattern KemDecapKey bs <- MkKemDecapKey bs
