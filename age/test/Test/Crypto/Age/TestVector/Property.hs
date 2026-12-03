@@ -18,7 +18,6 @@ import Data.Conduit.Lift ( runExceptC )
 import qualified Data.Conduit.Zlib as Zlib
 import Data.Foldable ( for_ )
 import Data.List ( sort )
-import qualified Data.List.NonEmpty as NE
 import qualified Data.Text as T
 import Hedgehog ( PropertyT, footnote, (===) )
 import Prelude
@@ -56,7 +55,7 @@ mkTestVectorProperty fileName = (fileName, prop)
             { hExpect
             , hCompressed
             , hPayload
-            , hIdentity
+            , hIdentities
             , hArmored
             , hComment
             } = header
@@ -73,7 +72,7 @@ mkTestVectorProperty fileName = (fileName, prop)
             ( runExceptC $
                 conduitDecompress
                   .| transPipe (withExceptT UnarmorOrDecryptUnarmorError) (conduitUnarmorIfExpected hArmored)
-                  .| transPipe (withExceptT UnarmorOrDecryptDecryptError) (sinkDecrypt (NE.singleton hIdentity))
+                  .| transPipe (withExceptT UnarmorOrDecryptDecryptError) (sinkDecrypt hIdentities)
             )
       case (hExpect, res) of
         (ExpectSuccess, Right actualPayload) ->

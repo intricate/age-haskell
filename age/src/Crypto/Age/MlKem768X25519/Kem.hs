@@ -51,6 +51,7 @@ module Crypto.Age.MlKem768X25519.Kem
   , randomnessSize
   ) where
 
+import Control.Monad ( when )
 import Crypto.Hash ( Digest, SHA3_256, SHAKE256, hash )
 import Crypto.PubKey.MLKEM
   ( MLKEM768, ciphertext, encapsulationKey, keyPairFromSeed )
@@ -295,6 +296,8 @@ data KemError
     KemInvalidEncapsulationKeyError
   | -- | ML-KEM-768 ciphertext is malformed.
     KemInvalidCiphertextError
+  | -- | X25519 Diffie-Hellman shared secret is the disallowed all-zero value.
+    KemAllZeroSharedSecretError
   deriving stock (Show, Eq)
 
 -- | X-Wing combiner label (@\\.//^\\@).
@@ -356,7 +359,9 @@ encapWith (MkKemRandomness randomness) (MkKemEncapKey encapKeyBs) = do
 
   let x25519Ct = Curve25519.toPublic x25519Secret
       ssX = Curve25519.dh x25519Pk x25519Secret
-      ss = combineSharedSecrets (BA.convert ssM) ssX x25519Ct x25519PkBs
+  when (ssX == zeroDhSecret) (Left KemAllZeroSharedSecretError)
+
+  let ss = combineSharedSecrets (BA.convert ssM) ssX x25519Ct x25519PkBs
       ctBs = BA.convert mlKemCt <> BA.convert x25519Ct
 
   pure (ss, MkKemCiphertext ctBs)
@@ -381,6 +386,7 @@ decap dk (MkKemCiphertext ctBs) = do
       (decapsulate mlKem768 edkMlKemDecapKey mlKemCt)
 
   let ssX = Curve25519.dh x25519Ct edkX25519Secret
+  when (ssX == zeroDhSecret) (Left KemAllZeroSharedSecretError)
   pure (combineSharedSecrets (BA.convert ssM) ssX x25519Ct (BA.convert x25519Pk))
 
 -------------------------------------------------------------------------------
@@ -391,3 +397,9 @@ decap dk (MkKemCiphertext ctBs) = do
 -- on failure.
 cryptoFailableToEither :: KemError -> Crypto.CryptoFailable a -> Either KemError a
 cryptoFailableToEither err = maybe (Left err) Right . Crypto.maybeCryptoError
+
+-- | The all-zero X25519 Diffie-Hellman shared secret, produced by a low-order
+-- or identity public key.
+zeroDhSecret :: Curve25519.DhSecret
+zeroDhSecret =
+  Crypto.throwCryptoError (Curve25519.dhSecret (BA.replicate 32 0x00 :: ScrubbedBytes))
