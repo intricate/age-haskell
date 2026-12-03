@@ -214,4 +214,6 @@ data Identity
     IdentityScrypt !ScryptIdentity
   | -- | X25519 identity.
     IdentityX25519 !X25519Identity
+  | -- | X-Wing identity.
+    IdentityXWing !XWingIdentity
   deriving stock (Show, Eq)

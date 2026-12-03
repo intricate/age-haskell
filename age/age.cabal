@@ -125,6 +125,7 @@ test-suite age-test
                        Test.Crypto.Age.Payload.Plaintext.Gen
                        Test.Crypto.Age.Recipient
                        Test.Crypto.Age.Recipient.Gen
+                       Test.Crypto.Age.Recipient.Stanza
                        Test.Crypto.Age.Scrypt
                        Test.Crypto.Age.Scrypt.Gen
                        Test.Crypto.Age.TestVector

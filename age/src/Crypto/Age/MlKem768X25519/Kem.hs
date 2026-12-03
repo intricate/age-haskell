@@ -166,7 +166,7 @@ kemDecapKeyToBytes = unKemDecapKey
 -- | Hybrid KEM ciphertext (the HPKE encapsulated key).
 newtype KemCiphertext = MkKemCiphertext
   { unKemCiphertext :: ByteString }
-  deriving newtype (Eq)
+  deriving newtype (Eq, Show)
 
 pattern KemCiphertext :: ByteString -> KemCiphertext
 pattern KemCiphertext bs <- MkKemCiphertext bs

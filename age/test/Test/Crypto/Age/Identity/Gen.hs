@@ -45,4 +45,5 @@ genIdentity =
   Gen.choice
     [ IdentityScrypt <$> genScryptIdentity
     , IdentityX25519 <$> genX25519Identity
+    , IdentityXWing <$> genXWingIdentity
     ]
