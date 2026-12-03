@@ -195,4 +195,6 @@ data Recipients
     RecipientsScrypt !ScryptRecipient
   | -- | X25519 recipients.
     RecipientsX25519 !(NonEmpty X25519Recipient)
+  | -- | X-Wing recipients.
+    RecipientsXWing !(NonEmpty XWingRecipient)
   deriving stock (Show, Eq)

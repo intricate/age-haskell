@@ -215,6 +215,7 @@ kemSharedSecretToBytes = unKemSharedSecret
 -- This is the ML-KEM-768 encapsulation coins followed by the X25519 ephemeral
 -- secret.
 newtype KemRandomness = MkKemRandomness ScrubbedBytes
+  deriving newtype (Show, Eq)
 
 -- | Construct a 'KemRandomness' from bytes.
 --
