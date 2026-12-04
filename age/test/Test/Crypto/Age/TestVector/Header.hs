@@ -7,9 +7,14 @@ module Test.Crypto.Age.TestVector.Header
   , headerParser
   ) where
 
+import Control.Applicative ( (<|>) )
 import Control.Monad ( void )
 import Crypto.Age.Identity
-  ( Identity (..), ScryptIdentity (..), X25519Identity, decodeX25519Identity )
+  ( Identity (..)
+  , ScryptIdentity (..)
+  , decodeX25519Identity
+  , decodeXWingIdentity
+  )
 import Crypto.Age.Scrypt ( Passphrase (..), WorkFactor (..), mkWorkFactor )
 import qualified Crypto.Hash as Crypto
 import Data.Attoparsec.ByteString
@@ -21,6 +26,8 @@ import qualified Data.ByteArray as BA
 import Data.ByteString ( ByteString )
 import Data.ByteString.Base16 ( decodeBase16Untyped, isValidBase16 )
 import Data.Foldable ( foldl' )
+import Data.List.NonEmpty ( NonEmpty )
+import qualified Data.List.NonEmpty as NE
 import Data.Text ( Text )
 import qualified Data.Text.Encoding as TE
 import Data.Word ( Word8 )
@@ -74,7 +81,7 @@ data HeaderLine
   = HeaderLineExpect !Expect
   | HeaderLineCompressed !Compressed
   | HeaderLinePayload !(Crypto.Digest Crypto.SHA256)
-  | HeaderLineIdentity !X25519Identity
+  | HeaderLineIdentity !Identity
   | HeaderLinePassphrase !Passphrase
   | HeaderLineArmored !Bool
   | HeaderLineFileKey !(Base16 ByteString)
@@ -88,7 +95,12 @@ fromRawHeaderLine r =
     "payload" -> do
       decoded <- eitherToMaybe (decodeBase16Untyped rhlValue)
       HeaderLinePayload <$> (Crypto.digestFromByteString decoded)
-    "identity" -> HeaderLineIdentity <$> eitherToMaybe (decodeX25519Identity $ TE.decodeUtf8 rhlValue)
+    "identity" ->
+      let t = TE.decodeUtf8 rhlValue
+      in HeaderLineIdentity
+           <$> ( (IdentityX25519 <$> eitherToMaybe (decodeX25519Identity t))
+                 <|> (IdentityXWing <$> eitherToMaybe (decodeXWingIdentity t))
+               )
     "passphrase" -> Just . HeaderLinePassphrase . Passphrase $ BA.convert rhlValue
     "armored" ->
       Just $
@@ -133,7 +145,7 @@ data HeaderOptions = HeaderOptions
   { hoExpect :: !(Maybe Expect)
   , hoCompressed :: !(Maybe Compressed)
   , hoPayload :: !(Maybe (Crypto.Digest Crypto.SHA256))
-  , hoIdentity :: !(Maybe Identity)
+  , hoIdentities :: ![Identity]
   , hoArmored :: !(Maybe Bool)
   , hoFileKey :: !(Maybe (Base16 ByteString))
   , hoComment :: !(Maybe Text)
@@ -145,7 +157,7 @@ emptyHeaderOptions =
     { hoExpect = Nothing
     , hoCompressed = Nothing
     , hoPayload = Nothing
-    , hoIdentity = Nothing
+    , hoIdentities = []
     , hoArmored = Nothing
     , hoFileKey = Nothing
     , hoComment = Nothing
@@ -171,8 +183,8 @@ toHeaderOptions = foldl' accumHeaderOptions emptyHeaderOptions . unHeaderLines
         HeaderLineExpect x -> acc { hoExpect = Just x }
         HeaderLineCompressed x -> acc { hoCompressed = Just x }
         HeaderLinePayload x -> acc { hoPayload = Just x }
-        HeaderLineIdentity x -> acc { hoIdentity = Just (IdentityX25519 x) }
-        HeaderLinePassphrase x -> acc { hoIdentity = Just $ IdentityScrypt (ScryptIdentity x workFactor22) }
+        HeaderLineIdentity x -> acc { hoIdentities = hoIdentities acc <> [x] }
+        HeaderLinePassphrase x -> acc { hoIdentities = hoIdentities acc <> [IdentityScrypt (ScryptIdentity x workFactor22)] }
         HeaderLineArmored x -> acc { hoArmored = Just x }
         HeaderLineFileKey x -> acc { hoFileKey = Just x }
         HeaderLineComment x -> acc { hoComment = Just x }
@@ -181,7 +193,7 @@ data Header = Header
   { hExpect :: !Expect
   , hCompressed :: !(Maybe Compressed)
   , hPayload :: !(Maybe (Crypto.Digest Crypto.SHA256))
-  , hIdentity :: !Identity
+  , hIdentities :: !(NonEmpty Identity)
   , hArmored :: !Bool
   , hFileKey :: !(Maybe (Base16 ByteString))
   , hComment :: !(Maybe Text)
@@ -196,10 +208,10 @@ toHeader h =
           { hExpect = expect
           , hCompressed = hoCompressed
           , hPayload = hoPayload
-          , hIdentity =
-              case hoIdentity of
-                Just identity -> identity
-                Nothing ->
+          , hIdentities =
+              case hoIdentities of
+                identity : rest -> identity NE.:| rest
+                [] ->
                   -- There are a couple test vectors where neither an X25519
                   -- identity nor scrypt passphrase are specified:
                   --
@@ -209,7 +221,7 @@ toHeader h =
                   -- These are expected to fail parsing due to being empty, so
                   -- we'll just default to some invalid identity since it
                   -- doesn't matter.
-                  defaultIdentity
+                  NE.singleton defaultIdentity
           , hArmored =
               case hoArmored of
                 Just x -> x
@@ -223,7 +235,7 @@ toHeader h =
       { hoExpect
       , hoCompressed
       , hoPayload
-      , hoIdentity
+      , hoIdentities
       , hoArmored
       , hoFileKey
       , hoComment

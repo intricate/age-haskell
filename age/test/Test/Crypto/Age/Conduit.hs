@@ -13,9 +13,12 @@ import Crypto.Age.Conduit
   , sinkDecryptEither
   )
 import Crypto.Age.Identity
-  ( Identity (..), ScryptIdentity (..), toX25519Recipient )
+  ( Identity (..), ScryptIdentity (..), toX25519Recipient, toXWingRecipient )
+import Crypto.Age.MlKem768X25519.Kem
+  ( KemRandomness, bytesToKemRandomness )
 import Crypto.Age.Recipient ( Recipients (..), ScryptRecipient (..) )
 import Crypto.Age.Scrypt ( WorkFactor (..) )
+import qualified Data.ByteArray as BA
 import qualified Data.ByteString as BS
 import qualified Data.Conduit as C
 import qualified Data.Conduit.List as CL
@@ -35,7 +38,8 @@ import Hedgehog
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import Prelude
-import Test.Crypto.Age.Identity.Gen ( genScryptIdentity, genX25519Identity )
+import Test.Crypto.Age.Identity.Gen
+  ( genScryptIdentity, genX25519Identity, genXWingIdentity )
 import Test.Crypto.Age.Key.Gen ( genFileKey, genPayloadKey, genPayloadKeyNonce )
 import Test.Crypto.Age.Key.Render
   ( unsafeRenderFileKey, unsafeRenderPayloadKey )
@@ -122,6 +126,7 @@ genSenderIdentityAndRecipients =
   Gen.choice
     [ genSenderScryptIdentityAndRecipients
     , genSenderX25519IdentityAndRecipients
+    , genSenderXWingIdentityAndRecipients
     ]
   where
     genSenderScryptIdentityAndRecipients :: Gen (Identity, Recipients)
@@ -147,6 +152,16 @@ genSenderIdentityAndRecipients =
       moreRecipients <- genX25519Recipients 10
       pure (IdentityX25519 senderId, RecipientsX25519 (NE.singleton senderRecip <> moreRecipients))
 
+    -- The extra recipients are derived from generated identities so they are
+    -- valid hybrid KEM encapsulation keys.
+    genSenderXWingIdentityAndRecipients :: Gen (Identity, Recipients)
+    genSenderXWingIdentityAndRecipients = do
+      senderId <- genXWingIdentity
+      moreIdentities <- Gen.list (Range.constant 0 9) genXWingIdentity
+      let recipients =
+            toXWingRecipient senderId NE.:| map toXWingRecipient moreIdentities
+      pure (IdentityXWing senderId, RecipientsXWing recipients)
+
 genRecipientEncryptionParams :: Recipients -> Gen RecipientEncryptionParams
 genRecipientEncryptionParams recipients =
   case recipients of
@@ -154,3 +169,13 @@ genRecipientEncryptionParams recipients =
     RecipientsX25519 rs ->
       RecipientEncryptionParamsX25519
         <$> mapM (\r -> (,) r <$> genX25519Identity) rs
+    RecipientsXWing rs ->
+      RecipientEncryptionParamsXWing
+        <$> mapM (\r -> (,) r <$> genKemRandomness) rs
+
+genKemRandomness :: Gen KemRandomness
+genKemRandomness = do
+  bs <- Gen.bytes (Range.singleton 64)
+  case bytesToKemRandomness (BA.convert bs) of
+    Nothing -> fail "failed to generate a KemRandomness"
+    Just r -> pure r
