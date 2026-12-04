@@ -6,12 +6,12 @@ module Test.Crypto.Age.Recipient.Gen
   , genRecipients
   ) where
 
+import Crypto.Age.Identity ( toXWingRecipient )
 import Crypto.Age.Recipient
   ( Recipients (..)
   , ScryptRecipient (..)
   , X25519Recipient (..)
   , XWingRecipient
-  , bytesToXWingRecipient
   )
 import qualified Crypto.Error as Crypto
 import qualified Crypto.PubKey.Curve25519 as Crypto
@@ -21,6 +21,7 @@ import Hedgehog ( Gen )
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import Prelude
+import Test.Crypto.Age.Identity.Gen ( genXWingIdentity )
 import Test.Crypto.Age.Scrypt.Gen ( genPassphrase, genSalt, genWorkFactor )
 
 genScryptRecipient :: Gen ScryptRecipient
@@ -43,16 +44,12 @@ genX25519Recipients ::
   Gen (NonEmpty X25519Recipient)
 genX25519Recipients x = NE.fromList <$> Gen.list (Range.constant 1 x) genX25519Recipient
 
--- | Generate an 'XWingRecipient' from arbitrary size-valid bytes.
+-- | Generate an 'XWingRecipient' from a freshly generated identity.
 --
--- The bytes are not a valid hybrid KEM encapsulation key, which is fine for
--- exercising the byte and Bech32 codecs.
+-- The recipient's encapsulation key is a valid hybrid KEM key, so it survives
+-- the ML-KEM-768 validation that 'bytesToXWingRecipient' performs.
 genXWingRecipient :: Gen XWingRecipient
-genXWingRecipient = do
-  bs <- Gen.bytes (Range.singleton 1216)
-  case bytesToXWingRecipient bs of
-    Nothing -> fail "failed to generate an XWingRecipient"
-    Just r -> pure r
+genXWingRecipient = toXWingRecipient <$> genXWingIdentity
 
 genRecipients :: Gen Recipients
 genRecipients =

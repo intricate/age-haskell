@@ -5,8 +5,10 @@ module Test.Crypto.Age.Recipient
   , goldenX25519Recipient
   ) where
 
+import qualified Codec.Binary.Bech32 as Bech32
 import Crypto.Age.Recipient
-  ( X25519Recipient
+  ( DecodeXWingRecipientError (..)
+  , X25519Recipient
   , XWingRecipient
   , bytesToX25519Recipient
   , bytesToXWingRecipient
@@ -23,7 +25,16 @@ import Data.Text ( Text )
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Hedgehog
-  ( Property, assert, checkParallel, discover, forAll, property, tripping )
+  ( Property
+  , assert
+  , checkParallel
+  , discover
+  , forAll
+  , property
+  , tripping
+  , withTests
+  , (===)
+  )
 import Prelude
 import Test.Crypto.Age.Recipient.Gen
   ( genX25519Recipient, genXWingRecipient )
@@ -97,6 +108,24 @@ prop_golden_xWingRecipient_bech32 =
     (decodeXWingRecipient . TE.decodeUtf8)
     goldenXWingRecipient
     "test/golden/bech32/xwing-recipient/golden.txt"
+
+-- | Test that 'decodeXWingRecipient' rejects a well-formed Bech32 string whose
+-- payload is not a valid hybrid KEM encapsulation key.
+prop_decodeXWingRecipient_rejectsMalformed :: Property
+prop_decodeXWingRecipient_rejectsMalformed = withTests 1 . property $
+  decodeXWingRecipient malformedText
+    === Left DecodeXWingRecipientInvalidEncapsulationKeyError
+  where
+    -- 0xff coefficients exceed the ML-KEM-768 modulus, so the Bech32 decodes
+    -- cleanly but the encapsulation key fails validation.
+    malformedText =
+      Bech32.encodeLenient
+        xWingRecipientHrp
+        (Bech32.dataPartFromBytes (BS.replicate 1216 0xff))
+    xWingRecipientHrp =
+      case Bech32.humanReadablePartFromText "age1pq" of
+        Left _ -> error "prop_decodeXWingRecipient_rejectsMalformed: invalid HRP"
+        Right hrp -> hrp
 
 ------------------------------------------------------------------------------
 -- Golden examples

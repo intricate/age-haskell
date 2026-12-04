@@ -161,8 +161,8 @@ data DecodeXWingRecipientError
       !Bech32.HumanReadablePart
   | -- | Invalid Bech32 data part.
     DecodeXWingRecipientInvalidDataPartError
-  | -- | Invalid hybrid KEM encapsulation key size.
-    DecodeXWingRecipientInvalidEncapsulationKeySizeError
+  | -- | Invalid hybrid KEM encapsulation key.
+    DecodeXWingRecipientInvalidEncapsulationKeyError
   deriving stock (Show, Eq)
 
 -- | Decode an 'XWingRecipient' from
@@ -178,7 +178,7 @@ decodeXWingRecipient t = do
       Nothing -> Left DecodeXWingRecipientInvalidDataPartError
       Just bs -> Right bs
   case bytesToXWingRecipient dpBs of
-    Nothing -> Left DecodeXWingRecipientInvalidEncapsulationKeySizeError
+    Nothing -> Left DecodeXWingRecipientInvalidEncapsulationKeyError
     Just r -> Right r
 
 -- | Collection of age file recipients.

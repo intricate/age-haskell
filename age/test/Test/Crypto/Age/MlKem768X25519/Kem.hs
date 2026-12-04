@@ -83,12 +83,28 @@ prop_encapWith_deterministic = property $ do
   kemCiphertextToBytes ct1 === kemCiphertextToBytes ct2
   sharedSecretBytes ss1 === sharedSecretBytes ss2
 
--- | Test that 'bytesToKemEncapKey' only returns 'Just' when given
+-- | Test that 'bytesToKemEncapKey' round-trips a valid encapsulation key.
+prop_bytesToKemEncapKey_roundTrip :: Property
+prop_bytesToKemEncapKey_roundTrip = property $ do
+  seed <- forAll genSeed
+  dk <- evalMaybe (bytesToKemDecapKey (BA.convert seed))
+  let encapKeyBs = kemEncapKeyToBytes (kemDecapToEncap dk)
+  encapKey <- evalMaybe (bytesToKemEncapKey encapKeyBs)
+  kemEncapKeyToBytes encapKey === encapKeyBs
+
+-- | Test that 'bytesToKemEncapKey' rejects byte strings that are not
 -- 'encapKeySize' bytes.
-prop_bytesToKemEncapKey_size :: Property
-prop_bytesToKemEncapKey_size = property $ do
-  bs <- forAll (genBytesAround encapKeySize)
-  isJustIff (bytesToKemEncapKey bs) (BS.length bs == encapKeySize)
+prop_bytesToKemEncapKey_rejectsWrongSize :: Property
+prop_bytesToKemEncapKey_rejectsWrongSize = property $ do
+  bs <- forAll (Gen.filter ((/= encapKeySize) . BS.length) (genBytesAround encapKeySize))
+  bytesToKemEncapKey bs === Nothing
+
+-- | Test that 'bytesToKemEncapKey' rejects a size-valid byte string whose
+-- ML-KEM-768 component is malformed.
+prop_bytesToKemEncapKey_rejectsMalformed :: Property
+prop_bytesToKemEncapKey_rejectsMalformed = withTests 1 . property $
+  -- 0xff coefficients exceed the ML-KEM-768 modulus, so validation rejects them.
+  bytesToKemEncapKey (BS.replicate encapKeySize 0xff) === Nothing
 
 -- | Test that 'bytesToKemCiphertext' only returns 'Just' when given
 -- 'ciphertextSize' bytes.
