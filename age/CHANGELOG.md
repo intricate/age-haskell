@@ -1,5 +1,14 @@
 # ChangeLog for age
 
+## Unreleased
+
+- Add `mlkem768x25519` (X-Wing) post-quantum recipient support from
+  [age v1.1.0](https://c2sp.org/age@v1.1.0).
+- Bump `crypton` to `>= 2.1.8 && < 2.4` and migrate from `memory` to `ram`.
+  `ScrubbedBytes` in public signatures now comes from `ram`.
+- `Recipients`, `Identity`, `EncryptError`, and `UnwrapStanzaError` gained
+  X-Wing constructors.
+
 ## 0.0.1.0 -- 2025-09-15
 
 - Initial pre-release.

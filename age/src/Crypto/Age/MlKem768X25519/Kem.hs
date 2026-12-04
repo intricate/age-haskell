@@ -7,8 +7,9 @@
 -- This is the KEM underlying age's
 -- [@mlkem768x25519@ recipient](https://c2sp.org/age@v1.1.0). It is the
 -- @ML-KEM-768 + X25519@ instance of the @QSF@ (CG) hybrid construction from
--- @draft-irtf-cfrg-hybrid-kems@, also known as X-Wing. An internal building
--- block for "Crypto.Age.MlKem768X25519.Hpke".
+-- @draft-irtf-cfrg-hybrid-kems@, also known as X-Wing. This is a low-level
+-- building block for "Crypto.Age.MlKem768X25519.Hpke"; to encrypt or decrypt,
+-- use "Crypto.Age".
 module Crypto.Age.MlKem768X25519.Kem
   ( -- * Encapsulation key
     KemEncapKey (KemEncapKey)
@@ -400,6 +401,10 @@ cryptoFailableToEither err = maybe (Left err) Right . Crypto.maybeCryptoError
 
 -- | The all-zero X25519 Diffie-Hellman shared secret, produced by a low-order
 -- or identity public key.
+--
+-- age disallows this non-contributory shared secret, so 'encap' and 'decap'
+-- reject it. Base X-Wing decapsulation never fails, so the check is an age
+-- requirement rather than part of the KEM (draft-connolly-cfrg-xwing-kem#39).
 zeroDhSecret :: Curve25519.DhSecret
 zeroDhSecret =
   Crypto.throwCryptoError (Curve25519.dhSecret (BA.replicate 32 0x00 :: ScrubbedBytes))

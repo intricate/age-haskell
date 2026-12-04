@@ -5,8 +5,9 @@
 -- This is the exact [HPKE](https://www.rfc-editor.org/rfc/rfc9180) path age's
 -- [@mlkem768x25519@ recipient](https://c2sp.org/age@v1.1.0) uses to wrap a file
 -- key: base mode, a single sealed message, with the suite fixed to the hybrid
--- KEM, @HKDF-SHA256@, and @ChaCha20-Poly1305@. An internal building block for
--- the age @mlkem768x25519@ recipient stanza.
+-- KEM, @HKDF-SHA256@, and @ChaCha20-Poly1305@. This is a low-level building
+-- block for the age @mlkem768x25519@ recipient; to encrypt or decrypt, use
+-- "Crypto.Age".
 module Crypto.Age.MlKem768X25519.Hpke
   ( -- * Errors
     HpkeError (..)
