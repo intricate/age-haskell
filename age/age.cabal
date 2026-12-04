@@ -139,6 +139,7 @@ test-suite age-test
                      , age
                      , attoparsec
                      , base16 >= 1.0 && < 2
+                     , bech32 >= 1.1.1 && < 1.2
                      , bytestring
                      , conduit
                      , conduit-extra

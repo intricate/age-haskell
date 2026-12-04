@@ -56,7 +56,8 @@ import Control.Monad ( when )
 import Crypto.Hash ( Digest, SHA3_256, SHAKE256, hash )
 import Crypto.PubKey.MLKEM
   ( MLKEM768, ciphertext, encapsulationKey, keyPairFromSeed )
-import Crypto.KEM ( DecapsulationKey, decapsulate, encapsulateWith )
+import Crypto.KEM
+  ( DecapsulationKey, EncapsulationKey, decapsulate, encapsulateWith )
 import qualified Crypto.Error as Crypto
 import qualified Crypto.PubKey.Curve25519 as Curve25519
 import qualified Crypto.Random as Crypto
@@ -121,12 +122,16 @@ pattern KemEncapKey bs <- MkKemEncapKey bs
 
 -- | Construct a 'KemEncapKey' from bytes.
 --
--- 'Nothing' is returned if the byte string does not have a length of
--- 'encapKeySize'.
+-- 'Nothing' is returned if the byte string is not 'encapKeySize' bytes or its
+-- ML-KEM-768 component is not a valid encapsulation key.
 bytesToKemEncapKey :: ByteString -> Maybe KemEncapKey
 bytesToKemEncapKey bs
-  | BS.length bs == encapKeySize = Just (MkKemEncapKey bs)
+  | BS.length bs == encapKeySize
+  , Crypto.CryptoPassed _ <- mlKemEncapKeyRes = Just (MkKemEncapKey bs)
   | otherwise = Nothing
+  where
+    mlKemEncapKeyRes :: Crypto.CryptoFailable (EncapsulationKey MLKEM768)
+    mlKemEncapKeyRes = encapsulationKey (BS.take mlKemEncapKeySize bs)
 
 -- | Get the raw bytes associated with a 'KemEncapKey'.
 kemEncapKeyToBytes :: KemEncapKey -> ByteString
@@ -293,9 +298,7 @@ expandDecapKey (MkKemDecapKey seed) =
 
 -- | Error encapsulating to or decapsulating with a hybrid KEM key.
 data KemError
-  = -- | ML-KEM-768 encapsulation key is malformed.
-    KemInvalidEncapsulationKeyError
-  | -- | ML-KEM-768 ciphertext is malformed.
+  = -- | ML-KEM-768 ciphertext is malformed.
     KemInvalidCiphertextError
   | -- | X25519 Diffie-Hellman shared secret is the disallowed all-zero value.
     KemAllZeroSharedSecretError
@@ -343,23 +346,20 @@ encapWith ::
   KemEncapKey ->
   Either KemError (KemSharedSecret, KemCiphertext)
 encapWith (MkKemRandomness randomness) (MkKemEncapKey encapKeyBs) = do
+  -- The ML-KEM encapsulation key was validated when the 'KemEncapKey' was
+  -- constructed, so these reconstructions cannot fail.
   let (mlKemEncapKeyBs, x25519PkBs) = BS.splitAt mlKemEncapKeySize encapKeyBs
       mlKemCoins = BA.take decapKeySize randomness
       x25519SecretBs = BA.drop decapKeySize randomness
-
-  mlKemEncapKey <-
-    cryptoFailableToEither KemInvalidEncapsulationKeyError (encapsulationKey mlKemEncapKeyBs)
-  let x25519Secret =
-        Crypto.throwCryptoError (Curve25519.secretKey x25519SecretBs)
+      mlKemEncapKey :: EncapsulationKey MLKEM768
+      mlKemEncapKey = Crypto.throwCryptoError (encapsulationKey mlKemEncapKeyBs)
+      x25519Secret = Crypto.throwCryptoError (Curve25519.secretKey x25519SecretBs)
       x25519Pk = Crypto.throwCryptoError (Curve25519.publicKey x25519PkBs)
-
-  (mlKemCt, ssM) <-
-    cryptoFailableToEither
-      KemInvalidEncapsulationKeyError
-      (encapsulateWith mlKem768 mlKemEncapKey mlKemCoins)
-
-  let x25519Ct = Curve25519.toPublic x25519Secret
+      (mlKemCt, ssM) =
+        Crypto.throwCryptoError (encapsulateWith mlKem768 mlKemEncapKey mlKemCoins)
+      x25519Ct = Curve25519.toPublic x25519Secret
       ssX = Curve25519.dh x25519Pk x25519Secret
+
   when (ssX == zeroDhSecret) (Left KemAllZeroSharedSecretError)
 
   let ss = combineSharedSecrets (BA.convert ssM) ssX x25519Ct x25519PkBs
