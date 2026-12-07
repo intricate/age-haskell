@@ -74,9 +74,12 @@ x25519RecipientBech32Hrp =
 
 -- | Encode an 'X25519Recipient' as
 -- [Bech32](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki).
-encodeX25519Recipient :: X25519Recipient -> Either Bech32.EncodingError Text
+--
+-- The encoded key always fits within the BIP173 length limit, so this cannot
+-- fail.
+encodeX25519Recipient :: X25519Recipient -> Text
 encodeX25519Recipient r =
-  Bech32.encode
+  Bech32.encodeLenient
     x25519RecipientBech32Hrp
     (Bech32.dataPartFromBytes $ x25519RecipientToBytes r)
 

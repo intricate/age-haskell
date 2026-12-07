@@ -10,6 +10,9 @@
   X-Wing constructors.
 - Rename `DecodeX25519RecipientInvalidSecretKeySizeError` to
   `DecodeX25519RecipientInvalidPublicKeySizeError`.
+- `encodeX25519Recipient`, `encodeX25519Identity`, and `encodeXWingIdentity`
+  return `Text` instead of `Either Bech32.EncodingError Text`. Encoding can't
+  fail for keys of these sizes.
 
 ## 0.0.1.0 -- 2025-09-15
 

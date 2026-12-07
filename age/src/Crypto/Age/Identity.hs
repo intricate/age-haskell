@@ -95,10 +95,13 @@ x25519IdentityBech32Hrp =
 
 -- | Encode an 'X25519Identity' as
 -- [Bech32](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki).
-encodeX25519Identity :: X25519Identity -> Either Bech32.EncodingError Text
+--
+-- The encoded key always fits within the BIP173 length limit, so this cannot
+-- fail.
+encodeX25519Identity :: X25519Identity -> Text
 encodeX25519Identity i =
-  T.toUpper
-    <$> Bech32.encode
+  T.toUpper $
+    Bech32.encodeLenient
       x25519IdentityBech32Hrp
       (Bech32.dataPartFromBytes . BA.convert $ x25519IdentityToBytes i)
 
@@ -169,10 +172,13 @@ xWingIdentityBech32Hrp =
 
 -- | Encode an 'XWingIdentity' as
 -- [Bech32](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki).
-encodeXWingIdentity :: XWingIdentity -> Either Bech32.EncodingError Text
+--
+-- The encoded key always fits within the BIP173 length limit, so this cannot
+-- fail.
+encodeXWingIdentity :: XWingIdentity -> Text
 encodeXWingIdentity i =
-  T.toUpper
-    <$> Bech32.encode
+  T.toUpper $
+    Bech32.encodeLenient
       xWingIdentityBech32Hrp
       (Bech32.dataPartFromBytes . BA.convert $ xWingIdentityToBytes i)
 

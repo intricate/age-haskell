@@ -18,7 +18,6 @@ import Crypto.Age.Identity
   )
 import qualified Data.ByteArray as BA
 import Data.Either ( isLeft )
-import Data.Text ( Text )
 import qualified Data.Text.Encoding as TE
 import Hedgehog
   ( Property, assert, checkParallel, discover, forAll, property, tripping )
@@ -48,7 +47,7 @@ prop_roundTrip_encodeDecodeX25519Identity = property $ do
   identity <- forAll genX25519Identity
   tripping
     identity
-    unsafeEncodeX25519Identity
+    encodeX25519Identity
     decodeX25519Identity
 
 prop_golden_x25519Identity_bytes :: Property
@@ -62,7 +61,7 @@ prop_golden_x25519Identity_bytes =
 prop_golden_x25519Identity_bech32 :: Property
 prop_golden_x25519Identity_bech32 =
   goldenTestWithEncoderAndDecoder
-    (TE.encodeUtf8 . unsafeEncodeX25519Identity)
+    (TE.encodeUtf8 . encodeX25519Identity)
     (decodeX25519Identity . TE.decodeUtf8)
     goldenX25519Identity
     "test/golden/bech32/x25519-identity/golden.txt"
@@ -82,25 +81,25 @@ prop_roundTrip_encodeDecodeXWingIdentity = property $ do
   identity <- forAll genXWingIdentity
   tripping
     identity
-    unsafeEncodeXWingIdentity
+    encodeXWingIdentity
     decodeXWingIdentity
 
 -- | Test that 'decodeXWingIdentity' rejects an X25519 identity string.
 prop_decodeXWingIdentity_rejectsX25519 :: Property
 prop_decodeXWingIdentity_rejectsX25519 = property $ do
   identity <- forAll genX25519Identity
-  assert (isLeft (decodeXWingIdentity (unsafeEncodeX25519Identity identity)))
+  assert (isLeft (decodeXWingIdentity (encodeX25519Identity identity)))
 
 -- | Test that 'decodeX25519Identity' rejects an X-Wing identity string.
 prop_decodeX25519Identity_rejectsXWing :: Property
 prop_decodeX25519Identity_rejectsXWing = property $ do
   identity <- forAll genXWingIdentity
-  assert (isLeft (decodeX25519Identity (unsafeEncodeXWingIdentity identity)))
+  assert (isLeft (decodeX25519Identity (encodeXWingIdentity identity)))
 
 prop_golden_xWingIdentity_bech32 :: Property
 prop_golden_xWingIdentity_bech32 =
   goldenTestWithEncoderAndDecoder
-    (TE.encodeUtf8 . unsafeEncodeXWingIdentity)
+    (TE.encodeUtf8 . encodeXWingIdentity)
     (decodeXWingIdentity . TE.decodeUtf8)
     goldenXWingIdentity
     "test/golden/bech32/xwing-identity/golden.txt"
@@ -120,19 +119,3 @@ goldenXWingIdentity =
   case bytesToXWingIdentity (BA.replicate 32 0x41) of
     Nothing -> error "goldenXWingIdentity: impossible: could not construct XWingIdentity"
     Just x -> x
-
-------------------------------------------------------------------------------
--- Helpers
-------------------------------------------------------------------------------
-
-unsafeEncodeX25519Identity :: X25519Identity -> Text
-unsafeEncodeX25519Identity i =
-  case encodeX25519Identity i of
-    Left err -> error $ "unsafeEncodeX25519Identity: impossible: error encoding X25519Identity: " <> show err
-    Right t -> t
-
-unsafeEncodeXWingIdentity :: XWingIdentity -> Text
-unsafeEncodeXWingIdentity i =
-  case encodeXWingIdentity i of
-    Left err -> error $ "unsafeEncodeXWingIdentity: impossible: error encoding XWingIdentity: " <> show err
-    Right t -> t
