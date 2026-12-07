@@ -40,7 +40,7 @@ import Crypto.Age.Recipient.Stanza
   , toScryptRecipientStanza
   , toX25519RecipientStanza
   , toXWingRecipientStanza
-  , xwingInfo
+  , xWingInfo
   )
 import Crypto.Age.Scrypt ( Passphrase (..), WorkFactor (..), saltToBytes )
 import qualified Crypto.Cipher.ChaChaPoly1305 as ChaCha20Poly1305
@@ -365,7 +365,7 @@ unwrapXWingStanza (XWingIdentity decapKey) s = do
   fileKeyBs <-
     first
       UnwrapXWingStanzaHpkeError
-      (openBase decapKey xwingInfo BS.empty xwrsEnc xwrsCiphertext)
+      (openBase decapKey xWingInfo BS.empty xwrsEnc xwrsCiphertext)
 
   case bytesToFileKey (BA.convert fileKeyBs) of
     Nothing -> Left UnwrapXWingStanzaInvalidFileKeyError

@@ -24,8 +24,8 @@ module Crypto.Age.Recipient.Stanza
   , ParseXWingStanzaError (..)
   , toXWingRecipientStanza
   , fromXWingRecipientStanza
-  , xwingStanzaTag
-  , xwingInfo
+  , xWingStanzaTag
+  , xWingInfo
   ) where
 
 import Control.Monad ( unless, when )
@@ -402,8 +402,8 @@ fromX25519RecipientStanza s =
       } = s
 
 -- | HPKE info string for the age X-Wing recipient.
-xwingInfo :: ByteString
-xwingInfo = "age-encryption.org/mlkem768x25519"
+xWingInfo :: ByteString
+xWingInfo = "age-encryption.org/mlkem768x25519"
 
 -- | [X-Wing recipient stanza](https://c2sp.org/age@v1.1.0).
 data XWingRecipientStanza = XWingRecipientStanza
@@ -426,7 +426,7 @@ wrapFileKeyForXWingRecipient ::
   FileKey ->
   Either WrapXWingStanzaFileKeyError XWingRecipientStanza
 wrapFileKeyForXWingRecipient randomness (XWingRecipient encapKey) fk =
-  case sealBaseWith randomness encapKey xwingInfo BS.empty (BA.convert (fileKeyToBytes fk)) of
+  case sealBaseWith randomness encapKey xWingInfo BS.empty (BA.convert (fileKeyToBytes fk)) of
     Left err -> Left (WrapXWingStanzaFileKeyHpkeError err)
     Right (enc, ciphertext) ->
       Right XWingRecipientStanza { xwrsEnc = enc, xwrsCiphertext = ciphertext }
@@ -436,8 +436,8 @@ wrapFileKeyForXWingRecipient randomness (XWingRecipient encapKey) fk =
 -- According to the
 -- [age specification](https://c2sp.org/age@v1.1.0), this is expected to be the
 -- string, @mlkem768x25519@.
-xwingStanzaTag :: ByteString
-xwingStanzaTag = "mlkem768x25519"
+xWingStanzaTag :: ByteString
+xWingStanzaTag = "mlkem768x25519"
 
 -- | Error converting a 'Stanza' to an 'XWingRecipientStanza'.
 data ParseXWingStanzaError
@@ -474,7 +474,7 @@ data ParseXWingStanzaError
 -- | Convert a 'Stanza' to an 'XWingRecipientStanza'.
 toXWingRecipientStanza :: Stanza -> Either ParseXWingStanzaError XWingRecipientStanza
 toXWingRecipientStanza s = do
-  unless (sTag == xwingStanzaTag) $ Left (ParseXWingStanzaInvalidTagError xwingStanzaTag sTag)
+  unless (sTag == xWingStanzaTag) $ Left (ParseXWingStanzaInvalidTagError xWingStanzaTag sTag)
 
   encB64 <-
     case sArgs of
@@ -512,7 +512,7 @@ toXWingRecipientStanza s = do
 fromXWingRecipientStanza :: XWingRecipientStanza -> Stanza
 fromXWingRecipientStanza s =
   Stanza
-    { sTag = xwingStanzaTag
+    { sTag = xWingStanzaTag
     , sArgs = [encodeBase64StdUnpadded (kemCiphertextToBytes xwrsEnc)]
     , sBody = xwrsCiphertext
     }
