@@ -25,7 +25,7 @@ import Data.Base16.Types ( Base16, assertBase16 )
 import qualified Data.ByteArray as BA
 import Data.ByteString ( ByteString )
 import Data.ByteString.Base16 ( decodeBase16Untyped, isValidBase16 )
-import Data.Foldable ( foldl' )
+import qualified Data.Foldable as F
 import Data.List.NonEmpty ( NonEmpty )
 import qualified Data.List.NonEmpty as NE
 import Data.Text ( Text )
@@ -164,7 +164,7 @@ emptyHeaderOptions =
     }
 
 toHeaderOptions :: HeaderLines -> HeaderOptions
-toHeaderOptions = foldl' accumHeaderOptions emptyHeaderOptions . unHeaderLines
+toHeaderOptions = F.foldl' accumHeaderOptions emptyHeaderOptions . unHeaderLines
   where
     -- The test vector, @scrypt_work_factor_23@, expects us to fail given an
     -- scrypt stanza with a work factor of 23.

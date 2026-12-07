@@ -1,0 +1,37 @@
+cabal-version:       3.4
+name:                age-interop
+version:             0.0.0.0
+synopsis:            Interoperability test driver for the age library
+description:
+  Minimal command-line driver over the @age@ library, used to round-trip files
+  against other age implementations. Not intended for publication.
+author:              Luke Nadur
+maintainer:          Luke Nadur
+license:             MIT
+build-type:          Simple
+
+executable age-interop
+  default-language:    Haskell2010
+  hs-source-dirs:      app
+  main-is:             Main.hs
+  default-extensions:  DerivingStrategies
+                       LambdaCase
+                       NamedFieldPuns
+                       NoImplicitPrelude
+                       OverloadedStrings
+
+  ghc-options:         -Wall
+                       -Wcompat
+                       -Wincomplete-record-updates
+                       -Wincomplete-uni-patterns
+                       -Wpartial-fields
+                       -Wredundant-constraints
+                       -Wunused-packages
+
+  build-depends:       base >= 4.18 && < 4.22
+                     , age
+                     , bytestring
+                     , conduit
+                     , mtl
+                     , optparse-applicative >= 0.17 && < 0.20
+                     , text
