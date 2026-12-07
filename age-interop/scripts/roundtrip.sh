@@ -14,6 +14,7 @@ HS=${1:-$(cabal list-bin age-interop)}
 HS=$(realpath "$HS")
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+trap 'echo "FAIL: command failed at line $LINENO" >&2' ERR
 cd "$WORK"
 
 echo "age $(age --version)"
@@ -22,6 +23,20 @@ FAILED=0
 pass() { echo "PASS $1"; }
 fail() { echo "FAIL $1"; FAILED=1; }
 same() { if cmp -s "$1" "$2"; then pass "$3"; else fail "$3"; fi; }
+
+# Passes if the command fails with stderr matching the pattern.
+fails_with() {
+  local label=$1 pattern=$2
+  shift 2
+  local err
+  if err=$("$@" 2>&1 >/dev/null); then
+    fail "$label (succeeded)"
+  elif grep -q "$pattern" <<<"$err"; then
+    pass "$label"
+  else
+    fail "$label (unexpected error: $err)"
+  fi
+}
 
 head -c 1000000 /dev/urandom > big.bin
 : > empty.bin
@@ -34,9 +49,8 @@ for kind in x25519 pq; do
   cd "$WORK/$kind"
   ln -s ../big.bin ../empty.bin .
 
-  # age-keygen prints the public key to stderr.
-  age-keygen $flag -o go.key 2>/dev/null
-  age-keygen $flag -o other.key 2>/dev/null
+  age-keygen $flag -o go.key
+  age-keygen $flag -o other.key
   go_r=$(age-keygen -y go.key)
   hs_r=$("$HS" keygen ${flag:+--pq} -o hs.key)
 
@@ -70,16 +84,15 @@ for kind in x25519 pq; do
   "$HS" decrypt -i hs.key -o out multi-go.age
   same big.bin out "$kind multi-recipient: go encrypt -> hs decrypt"
 
-  if age -d -i other.key -o /dev/null hs.age 2>/dev/null; then
-    fail "$kind: go rejects wrong key"
-  else
-    pass "$kind: go rejects wrong key"
-  fi
-  if "$HS" decrypt -i other.key -o /dev/null go.age 2>/dev/null; then
-    fail "$kind: hs rejects wrong key"
-  else
-    pass "$kind: hs rejects wrong key"
-  fi
+  # Uses Go's identity file, so this also covers parsing age-keygen output.
+  age -r "$go_r" -o go-self.age big.bin
+  "$HS" decrypt -i go.key -o out go-self.age
+  same big.bin out "$kind: hs decrypts with go identity file"
+
+  fails_with "$kind: go rejects wrong key" "no identity matched" \
+    age -d -i other.key -o /dev/null hs.age
+  fails_with "$kind: hs rejects wrong key" "DecryptNoMatchingRecipientError" \
+    "$HS" decrypt -i other.key -o /dev/null go.age
 done
 
 exit "$FAILED"
