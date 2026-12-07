@@ -22,7 +22,7 @@ module Crypto.Age.Recipient
 
 import qualified Codec.Binary.Bech32 as Bech32
 import Control.Monad ( when )
-import Crypto.Age.MlKem768X25519.Kem
+import Crypto.Age.Internal.MlKem768X25519.Kem
   ( KemEncapKey, bytesToKemEncapKey, kemEncapKeyToBytes )
 import Crypto.Age.Scrypt ( Passphrase, Salt, WorkFactor )
 import qualified Crypto.Error as Crypto

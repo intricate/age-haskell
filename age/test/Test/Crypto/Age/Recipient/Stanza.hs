@@ -12,10 +12,10 @@ import Crypto.Age.Identity
   , toXWingRecipient
   )
 import Crypto.Age.Identity.Stanza ( unwrapStanzas, unwrapXWingStanza )
-import Crypto.Age.Key ( bytesToFileKey, fileKeyToBytes )
-import Crypto.Age.MlKem768X25519.Hpke ( sealedFileKeySize )
-import Crypto.Age.MlKem768X25519.Kem
+import Crypto.Age.Internal.MlKem768X25519.Hpke ( sealedFileKeySize )
+import Crypto.Age.Internal.MlKem768X25519.Kem
   ( bytesToKemCiphertext, bytesToKemRandomness, ciphertextSize )
+import Crypto.Age.Key ( bytesToFileKey, fileKeyToBytes )
 import Crypto.Age.Recipient.Stanza
   ( XWingRecipientStanza (..)
   , fromXWingRecipientStanza

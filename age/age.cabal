@@ -54,9 +54,9 @@ library
                        Crypto.Age.Header
                        Crypto.Age.Identity
                        Crypto.Age.Identity.Stanza
+                       Crypto.Age.Internal.MlKem768X25519.Hpke
+                       Crypto.Age.Internal.MlKem768X25519.Kem
                        Crypto.Age.Key
-                       Crypto.Age.MlKem768X25519.Hpke
-                       Crypto.Age.MlKem768X25519.Kem
                        Crypto.Age.Payload.Ciphertext
                        Crypto.Age.Payload.Counter
                        Crypto.Age.Payload.Plaintext
@@ -114,13 +114,13 @@ test-suite age-test
                        Test.Crypto.Age.Header.Gen
                        Test.Crypto.Age.Identity
                        Test.Crypto.Age.Identity.Gen
+                       Test.Crypto.Age.Internal.MlKem768X25519.Hpke
+                       Test.Crypto.Age.Internal.MlKem768X25519.Kem
+                       Test.Crypto.Age.Internal.MlKem768X25519.Kem.Gen
+                       Test.Crypto.Age.Internal.MlKem768X25519.Kem.Vectors
                        Test.Crypto.Age.Key
                        Test.Crypto.Age.Key.Gen
                        Test.Crypto.Age.Key.Render
-                       Test.Crypto.Age.MlKem768X25519.Hpke
-                       Test.Crypto.Age.MlKem768X25519.Kem
-                       Test.Crypto.Age.MlKem768X25519.Kem.Gen
-                       Test.Crypto.Age.MlKem768X25519.Kem.Vectors
                        Test.Crypto.Age.Payload.Counter.Gen
                        Test.Crypto.Age.Payload.Plaintext.Gen
                        Test.Crypto.Age.Recipient

@@ -1,10 +1,10 @@
 {-# LANGUAGE TemplateHaskell #-}
 
-module Test.Crypto.Age.MlKem768X25519.Kem
+module Test.Crypto.Age.Internal.MlKem768X25519.Kem
   ( tests
   ) where
 
-import Crypto.Age.MlKem768X25519.Kem
+import Crypto.Age.Internal.MlKem768X25519.Kem
   ( KemSharedSecret
   , bytesToKemCiphertext
   , bytesToKemDecapKey
@@ -41,9 +41,9 @@ import Hedgehog
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import Prelude
-import Test.Crypto.Age.MlKem768X25519.Kem.Gen
+import Test.Crypto.Age.Internal.MlKem768X25519.Kem.Gen
   ( genRandomnessBytes, genSeed )
-import Test.Crypto.Age.MlKem768X25519.Kem.Vectors
+import Test.Crypto.Age.Internal.MlKem768X25519.Kem.Vectors
   ( KatVector (..), loadKatVectors )
 
 tests :: IO Bool
@@ -133,7 +133,7 @@ prop_bytesToKemRandomness_size = property $ do
 knownAnswerVectorGroup :: [KatVector] -> Group
 knownAnswerVectorGroup kats =
   Group
-    "Test.Crypto.Age.MlKem768X25519.Kem (known-answer vectors)"
+    "Test.Crypto.Age.Internal.MlKem768X25519.Kem (known-answer vectors)"
     [("prop_knownAnswerVectors", withTests 1 . property $ mapM_ checkVector kats)]
   where
     checkVector KatVector{kvSeed, kvEseed, kvPk, kvCt, kvSs} = do

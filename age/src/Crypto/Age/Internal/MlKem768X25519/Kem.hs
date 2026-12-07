@@ -8,9 +8,11 @@
 -- [@mlkem768x25519@ recipient](https://c2sp.org/age@v1.1.0). It is the
 -- @ML-KEM-768 + X25519@ instance of the @QSF@ (CG) hybrid construction from
 -- @draft-irtf-cfrg-hybrid-kems@, also known as X-Wing. This is a low-level
--- building block for "Crypto.Age.MlKem768X25519.Hpke"; to encrypt or decrypt,
--- use "Crypto.Age".
-module Crypto.Age.MlKem768X25519.Kem
+-- building block for "Crypto.Age.Internal.MlKem768X25519.Hpke"; to encrypt or
+-- decrypt, use "Crypto.Age".
+--
+-- This is an internal module. Its API may change in any release.
+module Crypto.Age.Internal.MlKem768X25519.Kem
   ( -- * Encapsulation key
     KemEncapKey (KemEncapKey)
   , bytesToKemEncapKey

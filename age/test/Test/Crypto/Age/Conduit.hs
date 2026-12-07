@@ -14,7 +14,7 @@ import Crypto.Age.Conduit
   )
 import Crypto.Age.Identity
   ( Identity (..), ScryptIdentity (..), toX25519Recipient, toXWingRecipient )
-import Crypto.Age.MlKem768X25519.Kem
+import Crypto.Age.Internal.MlKem768X25519.Kem
   ( KemRandomness, bytesToKemRandomness )
 import Crypto.Age.Recipient ( Recipients (..), ScryptRecipient (..) )
 import Crypto.Age.Scrypt ( WorkFactor (..) )
