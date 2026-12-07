@@ -19,6 +19,8 @@
   factor to 18 and the maximum work factor to 22, matching Go age.
 - Reject empty passphrases. `Passphrase` is now built with `mkPassphrase`,
   which returns `Nothing` for empty input, matching Go age.
+- Lower the maximum `scrypt` work factor from 64 to 30, matching Go age.
+  Files with a larger work factor fail to parse.
 - Export `Passphrase`, `mkPassphrase`, `WorkFactor`, `mkWorkFactor`,
   `defaultWorkFactor`, and `defaultMaxWorkFactor` from `Crypto.Age`.
 

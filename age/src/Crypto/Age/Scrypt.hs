@@ -88,9 +88,12 @@ generateSalt = MkSalt <$> Crypto.getRandomBytes 16
 minWorkFactor :: Word8
 minWorkFactor = 1
 
--- | Maximum work factor (@64@).
+-- | Maximum work factor (@30@).
+--
+-- This matches the Go reference implementation. Higher values would make
+-- @scrypt@ allocate an impractical amount of memory.
 maxWorkFactor :: Word8
-maxWorkFactor = 64
+maxWorkFactor = 30
 
 -- | @scrypt@ \"work factor\" (as it is referred to in the age specification).
 --
@@ -113,7 +116,7 @@ pattern WorkFactor w8 <- MkWorkFactor w8
 
 -- | Construct a 'WorkFactor' value.
 --
--- If the provided value is @0@ or greater than @64@, this function will return
+-- If the provided value is @0@ or greater than @30@, this function will return
 -- 'Nothing'.
 mkWorkFactor :: Word8 -> Maybe WorkFactor
 mkWorkFactor w8
@@ -135,8 +138,8 @@ workFactorParser = do
   parsedDigits <- decimal <* endOfInput :: Parser Integer
   when (parsedDigits <= 0) $
     fail "expected integer greater than 0"
-  when (parsedDigits > 64) $
-    fail "expected integer less than 65"
+  when (parsedDigits > fromIntegral maxWorkFactor) $
+    fail ("expected integer no greater than " <> show maxWorkFactor)
   pure $ MkWorkFactor (fromIntegral parsedDigits)
 
 -- | Default work factor used when encrypting (@18@).

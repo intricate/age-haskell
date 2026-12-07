@@ -67,7 +67,7 @@ prop_mkPassphrase = property $ do
   isJust (mkPassphrase bs) === not (BA.null bs)
 
 -- | Test that 'mkWorkFactor' only returns 'Just' when given an integer
--- @0 < n <= 64@.
+-- @0 < n <= 30@.
 prop_mkWorkFactor :: Property
 prop_mkWorkFactor = property $ do
   n <- forAll $ Gen.word8 Range.constantBounded
@@ -81,13 +81,13 @@ prop_mkWorkFactor = property $ do
   where
     isValid :: Word8 -> Bool
     isValid w8
-      | w8 >= 1 && w8 <= 64 = True
+      | w8 >= 1 && w8 <= 30 = True
       | otherwise = False
 
 -- | Test that 'workFactorBuilder' and 'workFactorParser' round trip.
 prop_roundTrip_encodeParseWorkFactor :: Property
 prop_roundTrip_encodeParseWorkFactor = property $ do
-  workFactor <- forAll $ genWorkFactorInRange (Range.constant 1 64)
+  workFactor <- forAll $ genWorkFactorInRange (Range.constant 1 30)
   tripping
     workFactor
     (toStrictByteString . workFactorBuilder)
@@ -97,7 +97,7 @@ prop_roundTrip_encodeParseWorkFactor = property $ do
 -- zeroes.
 prop_workFactorParser_failOnLeadingZeroes :: Property
 prop_workFactorParser_failOnLeadingZeroes = property $ do
-  workFactor <- forAll $ genWorkFactorInRange (Range.constant 1 64)
+  workFactor <- forAll $ genWorkFactorInRange (Range.constant 1 30)
   let encodedWorkFactor = toStrictByteString (workFactorBuilder workFactor)
   leadingZeroes <- forAll $ Gen.utf8 (Range.constant 1 256) (pure '0')
   let encodedWorkFactorWithLeadingZeroes = leadingZeroes <> encodedWorkFactor
@@ -106,17 +106,17 @@ prop_workFactorParser_failOnLeadingZeroes = property $ do
     Right _ -> fail $ "succeeded when parsing " <> show encodedWorkFactorWithLeadingZeroes
 
 -- | Test that 'workFactorParser' fails when parsing a work factor that is @0@
--- or greater than @64@.
+-- or greater than @30@.
 prop_workFactorParser_cannotParseIntOutOfRange :: Property
 prop_workFactorParser_cannotParseIntOutOfRange = property $ do
   n <- forAll $ Gen.word Range.linearBounded
   let encoded = toStrictByteString (Builder.wordDec n)
   case parseOnly workFactorParser encoded of
     Left _
-      | n <= 0 || n > 64 -> pure ()
+      | n <= 0 || n > 30 -> pure ()
       | otherwise -> fail $ "failed when parsing " <> show n
     Right _
-      | n > 0 && n <= 64 -> pure ()
+      | n > 0 && n <= 30 -> pure ()
       | otherwise -> fail $ "succeeded when parsing " <> show n
 
 prop_golden_workFactor :: Property

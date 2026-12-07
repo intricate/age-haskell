@@ -30,7 +30,7 @@ genSalt = do
 -- cause @scrypt@ to commit large amounts of memory.
 --
 -- Also note that this generator can fail if you provide a 'Range' outside the
--- interval @[1, 64]@ (a 'WorkFactor' can be constructed with a value in this
+-- interval @[1, 30]@ (a 'WorkFactor' can be constructed with a value in this
 -- range).
 genWorkFactorInRange :: Range Word8 -> Gen WorkFactor
 genWorkFactorInRange range = do
