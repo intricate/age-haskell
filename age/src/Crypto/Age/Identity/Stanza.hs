@@ -14,20 +14,33 @@ module Crypto.Age.Identity.Stanza
   -- ** X25519
   , UnwrapX25519StanzaError (..)
   , unwrapX25519Stanza
+
+  -- ** X-Wing
+  , UnwrapXWingStanzaError (..)
+  , unwrapXWingStanza
   ) where
 
 import Control.Monad ( when )
 import Crypto.Age.Header ( Stanza (..) )
 import Crypto.Age.Identity
-  ( Identity (..), ScryptIdentity (..), X25519Identity (..) )
+  ( Identity (..)
+  , ScryptIdentity (..)
+  , X25519Identity (..)
+  , XWingIdentity (..)
+  )
 import Crypto.Age.Key ( FileKey, bytesToFileKey )
+import Crypto.Age.MlKem768X25519.Hpke ( HpkeError (..), openBase )
 import Crypto.Age.Recipient.Stanza
   ( ParseScryptStanzaError (..)
   , ParseX25519StanzaError (..)
+  , ParseXWingStanzaError (..)
   , ScryptRecipientStanza (..)
   , X25519RecipientStanza (..)
+  , XWingRecipientStanza (..)
   , toScryptRecipientStanza
   , toX25519RecipientStanza
+  , toXWingRecipientStanza
+  , xWingInfo
   )
 import Crypto.Age.Scrypt ( Passphrase (..), WorkFactor (..), saltToBytes )
 import qualified Crypto.Cipher.ChaChaPoly1305 as ChaCha20Poly1305
@@ -52,6 +65,8 @@ data UnwrapStanzaError
     UnwrapStanzaUnwrapScryptStanzaError !UnwrapScryptStanzaError
   | -- | Error unwrapping a X25519 recipient stanza.
     UnwrapStanzaUnwrapX25519StanzaError !UnwrapX25519StanzaError
+  | -- | Error unwrapping an X-Wing recipient stanza.
+    UnwrapStanzaUnwrapXWingStanzaError !UnwrapXWingStanzaError
   deriving stock (Show, Eq)
 
 -- | Attempt to unwrap any of the provided stanzas.
@@ -96,6 +111,19 @@ unwrapStanzas identity stanzas = go (Right Nothing) (NE.toList stanzas)
               -- failed because this stanza is not intended for this identity.
               Right Nothing
             Left err -> Left (UnwrapStanzaUnwrapX25519StanzaError err)
+            Right fk -> Right (Just fk)
+        IdentityXWing i ->
+          case unwrapXWingStanza i s of
+            Left (UnwrapXWingStanzaParseXWingStanzaError (ParseXWingStanzaInvalidTagError _ _)) ->
+              -- This is not an X-Wing recipient stanza.
+              Right Nothing
+            Left (UnwrapXWingStanzaHpkeError HpkeOpenAuthError) ->
+              -- Failure to verify the authentication tag is not a fatal error.
+              --
+              -- This error essentially just indicates that decryption has
+              -- failed because this stanza is not intended for this identity.
+              Right Nothing
+            Left err -> Left (UnwrapStanzaUnwrapXWingStanzaError err)
             Right fk -> Right (Just fk)
 
     go ::
@@ -192,14 +220,17 @@ unwrapScryptStanza i s = do
           , Scrypt.outputLength = 32
           }
 
-      wrapKey :: ScrubbedBytes
-      wrapKey = Scrypt.generate params passphrase salt
+      wrapKeyBs :: ScrubbedBytes
+      wrapKeyBs = Scrypt.generate params passphrase salt
+
+      wrapKey :: ChaCha20Poly1305.Key
+      wrapKey = Crypto.throwCryptoError $ ChaCha20Poly1305.key wrapKeyBs
 
       nonce :: ChaCha20Poly1305.Nonce
       nonce = Crypto.throwCryptoError $ ChaCha20Poly1305.nonce12 (BS.replicate 12 0x00)
 
       st :: ChaCha20Poly1305.State
-      st = Crypto.throwCryptoError $ ChaCha20Poly1305.initialize wrapKey nonce
+      st = ChaCha20Poly1305.initialize wrapKey nonce
 
       plaintext :: ScrubbedBytes
       st2 :: ChaCha20Poly1305.State
@@ -285,14 +316,17 @@ unwrapX25519Stanza (X25519Identity sk) s = do
   let prk :: HKDF.PRK Crypto.SHA256
       prk = HKDF.extract salt sharedSecret
 
-      wrapKey :: ScrubbedBytes
-      wrapKey = HKDF.expand prk info 32
+      wrapKeyBs :: ScrubbedBytes
+      wrapKeyBs = HKDF.expand prk info 32
+
+      wrapKey :: ChaCha20Poly1305.Key
+      wrapKey = Crypto.throwCryptoError $ ChaCha20Poly1305.key wrapKeyBs
 
       nonce :: ChaCha20Poly1305.Nonce
       nonce = Crypto.throwCryptoError $ ChaCha20Poly1305.nonce12 (BS.replicate 12 0x00)
 
       st :: ChaCha20Poly1305.State
-      st = Crypto.throwCryptoError $ ChaCha20Poly1305.initialize wrapKey nonce
+      st = ChaCha20Poly1305.initialize wrapKey nonce
 
       plaintext :: ScrubbedBytes
       st2 :: ChaCha20Poly1305.State
@@ -307,4 +341,32 @@ unwrapX25519Stanza (X25519Identity sk) s = do
 
   case bytesToFileKey plaintext of
     Nothing -> Left UnwrapX25519StanzaInvalidFileKeyError
+    Just fk -> Right fk
+
+-- | Error unwrapping an X-Wing recipient stanza.
+data UnwrapXWingStanzaError
+  = -- | 'ParseXWingStanzaError' that occurred during unwrapping.
+    UnwrapXWingStanzaParseXWingStanzaError !ParseXWingStanzaError
+  | -- | HPKE opening error.
+    UnwrapXWingStanzaHpkeError !HpkeError
+  | -- | Decrypted file key is invalid.
+    UnwrapXWingStanzaInvalidFileKeyError
+  deriving stock (Show, Eq)
+
+-- | Attempt to unwrap a 'Stanza' using an 'XWingIdentity'.
+unwrapXWingStanza ::
+  XWingIdentity -> Stanza -> Either UnwrapXWingStanzaError FileKey
+unwrapXWingStanza (XWingIdentity decapKey) s = do
+  XWingRecipientStanza
+    { xwrsEnc
+    , xwrsCiphertext
+    } <- first UnwrapXWingStanzaParseXWingStanzaError (toXWingRecipientStanza s)
+
+  fileKeyBs <-
+    first
+      UnwrapXWingStanzaHpkeError
+      (openBase decapKey xWingInfo BS.empty xwrsEnc xwrsCiphertext)
+
+  case bytesToFileKey (BA.convert fileKeyBs) of
+    Nothing -> Left UnwrapXWingStanzaInvalidFileKeyError
     Just fk -> Right fk

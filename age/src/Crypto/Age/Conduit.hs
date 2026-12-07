@@ -45,6 +45,8 @@ import Crypto.Age.Identity
   ( Identity, X25519Identity (..), generateX25519Identity )
 import Crypto.Age.Identity.Stanza
   ( UnwrapStanzaError, unwrapStanzasWithIdentities )
+import Crypto.Age.MlKem768X25519.Kem
+  ( KemRandomness, generateKemRandomness )
 import Crypto.Age.Key
   ( FileKey
   , PayloadKey
@@ -81,14 +83,17 @@ import Crypto.Age.Payload.Plaintext
   , plaintextPayloadChunkToBytes
   )
 import Crypto.Age.Recipient
-  ( Recipients (..), ScryptRecipient (..), X25519Recipient )
+  ( Recipients (..), ScryptRecipient (..), X25519Recipient, XWingRecipient )
 import Crypto.Age.Recipient.Stanza
   ( WrapX25519StanzaFileKeyError
+  , WrapXWingStanzaFileKeyError
   , fromScryptRecipientStanza
   , fromX25519RecipientStanza
+  , fromXWingRecipientStanza
   , scryptStanzaTag
   , wrapFileKeyForScryptRecipient
   , wrapFileKeyForX25519Recipient
+  , wrapFileKeyForXWingRecipient
   )
 import qualified Crypto.Cipher.ChaChaPoly1305 as ChaCha20Poly1305
 import qualified Crypto.Error as Crypto
@@ -165,8 +170,11 @@ encryptPayloadChunk payloadKey counter chunk = do
       nonce :: ChaCha20Poly1305.Nonce
       nonce = toChaCha20Poly1305Nonce isFinalChunk counter
 
+      key :: ChaCha20Poly1305.Key
+      key = Crypto.throwCryptoError $ ChaCha20Poly1305.key (payloadKeyToBytes payloadKey)
+
       st :: ChaCha20Poly1305.State
-      st = Crypto.throwCryptoError $ ChaCha20Poly1305.initialize (payloadKeyToBytes payloadKey) nonce
+      st = ChaCha20Poly1305.initialize key nonce
 
       ciphertext :: ByteString
       st2 :: ChaCha20Poly1305.State
@@ -258,6 +266,7 @@ conduitEncryptPayload fileKey payloadKeyNonce = do
 data RecipientEncryptionParams
   = RecipientEncryptionParamsScrypt !ScryptRecipient
   | RecipientEncryptionParamsX25519 !(NonEmpty (X25519Recipient, X25519Identity))
+  | RecipientEncryptionParamsXWing !(NonEmpty (XWingRecipient, KemRandomness))
   deriving stock (Show, Eq)
 
 -- | Construct 'RecipientEncryptionParams' for the provided 'Recipients'.
@@ -267,11 +276,16 @@ mkRecipientEncryptionParams = \case
   RecipientsX25519 rs ->
     RecipientEncryptionParamsX25519
       <$> mapM (\r -> (,) r <$> generateX25519Identity) rs
+  RecipientsXWing rs ->
+    RecipientEncryptionParamsXWing
+      <$> mapM (\r -> (,) r <$> generateKemRandomness) rs
 
 -- | Error encrypting an age file.
 data EncryptError
   = -- | Error wrapping a file key in an X25519 recipient stanza.
     EncryptWrapX25519StanzaFileKeyError !WrapX25519StanzaFileKeyError
+  | -- | Error wrapping a file key in an X-Wing recipient stanza.
+    EncryptWrapXWingStanzaFileKeyError !WrapXWingStanzaFileKeyError
   | -- | Error encrypting an age file payload.
     EncryptEncryptPayloadError !EncryptPayloadError
   deriving stock (Show)
@@ -297,17 +311,23 @@ conduitEncryptEitherPure ::
   PayloadKeyNonce ->
   ConduitT ByteString (Either EncryptError ByteString) m ()
 conduitEncryptEitherPure recipientParams fileKey payloadKeyNonce = do
-  let stanzasRes :: Either WrapX25519StanzaFileKeyError (NonEmpty Stanza)
+  let stanzasRes :: Either EncryptError (NonEmpty Stanza)
       stanzasRes =
         case recipientParams of
           RecipientEncryptionParamsScrypt r ->
             Right . NE.singleton $ fromScryptRecipientStanza (wrapFileKeyForScryptRecipient r fileKey)
           RecipientEncryptionParamsX25519 ris ->
-            mapM
-              (\(r, i) -> fromX25519RecipientStanza <$> wrapFileKeyForX25519Recipient r i fileKey)
-              ris
+            first EncryptWrapX25519StanzaFileKeyError $
+              mapM
+                (\(r, i) -> fromX25519RecipientStanza <$> wrapFileKeyForX25519Recipient r i fileKey)
+                ris
+          RecipientEncryptionParamsXWing ris ->
+            first EncryptWrapXWingStanzaFileKeyError $
+              mapM
+                (\(r, rnd) -> fromXWingRecipientStanza <$> wrapFileKeyForXWingRecipient rnd r fileKey)
+                ris
   case stanzasRes of
-    Left err -> yield (Left $ EncryptWrapX25519StanzaFileKeyError err)
+    Left err -> yield (Left err)
     Right stanzas -> do
       let headerMac :: HeaderMac
           headerMac = computeHeaderMac fileKey stanzas
@@ -457,8 +477,11 @@ decryptPayloadChunk payloadKey counter chunk = do
 
   let nonce = toChaCha20Poly1305Nonce isFinalChunk counter
 
+      key :: ChaCha20Poly1305.Key
+      key = Crypto.throwCryptoError $ ChaCha20Poly1305.key (payloadKeyToBytes payloadKey)
+
       st :: ChaCha20Poly1305.State
-      st = Crypto.throwCryptoError $ ChaCha20Poly1305.initialize (payloadKeyToBytes payloadKey) nonce
+      st = ChaCha20Poly1305.initialize key nonce
 
       plaintext :: ByteString
       st2 :: ChaCha20Poly1305.State

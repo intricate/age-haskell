@@ -47,6 +47,17 @@ module Crypto.Age
   , encodeX25519Identity
   , decodeX25519Identity
   , DecodeX25519IdentityError (..)
+    -- ** X-Wing
+  , XWingIdentity (..)
+    -- *** Construction
+  , generateXWingIdentity
+  , toXWingRecipient
+    -- *** Encoding
+  , bytesToXWingIdentity
+  , xWingIdentityToBytes
+  , encodeXWingIdentity
+  , decodeXWingIdentity
+  , DecodeXWingIdentityError (..)
 
     -- * Recipient
   , Recipients (..)
@@ -59,6 +70,13 @@ module Crypto.Age
   , encodeX25519Recipient
   , decodeX25519Recipient
   , DecodeX25519RecipientError (..)
+    -- ** X-Wing
+  , XWingRecipient (..)
+  , bytesToXWingRecipient
+  , xWingRecipientToBytes
+  , encodeXWingRecipient
+  , decodeXWingRecipient
+  , DecodeXWingRecipientError (..)
   ) where
 
 import Crypto.Age.Armor
@@ -78,23 +96,37 @@ import Crypto.Age.Conduit
   )
 import Crypto.Age.Identity
   ( DecodeX25519IdentityError (..)
+  , DecodeXWingIdentityError (..)
   , Identity (..)
   , ScryptIdentity (..)
   , X25519Identity (..)
+  , XWingIdentity (..)
   , bytesToX25519Identity
+  , bytesToXWingIdentity
   , decodeX25519Identity
+  , decodeXWingIdentity
   , encodeX25519Identity
+  , encodeXWingIdentity
   , generateX25519Identity
+  , generateXWingIdentity
   , toX25519Recipient
+  , toXWingRecipient
   , x25519IdentityToBytes
+  , xWingIdentityToBytes
   )
 import Crypto.Age.Recipient
   ( DecodeX25519RecipientError (..)
+  , DecodeXWingRecipientError (..)
   , Recipients (..)
   , ScryptRecipient (..)
   , X25519Recipient (..)
+  , XWingRecipient (..)
   , bytesToX25519Recipient
+  , bytesToXWingRecipient
   , decodeX25519Recipient
+  , decodeXWingRecipient
   , encodeX25519Recipient
+  , encodeXWingRecipient
   , x25519RecipientToBytes
+  , xWingRecipientToBytes
   )

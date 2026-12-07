@@ -16,13 +16,33 @@ module Crypto.Age.Recipient.Stanza
   , toX25519RecipientStanza
   , fromX25519RecipientStanza
   , x25519StanzaTag
+
+    -- * X-Wing recipient stanza
+  , XWingRecipientStanza (..)
+  , WrapXWingStanzaFileKeyError (..)
+  , wrapFileKeyForXWingRecipient
+  , ParseXWingStanzaError (..)
+  , toXWingRecipientStanza
+  , fromXWingRecipientStanza
+  , xWingStanzaTag
+  , xWingInfo
   ) where
 
 import Control.Monad ( unless, when )
 import Crypto.Age.Header ( Stanza (..) )
 import Crypto.Age.Identity ( X25519Identity (..) )
 import Crypto.Age.Key ( FileKey, fileKeyToBytes )
-import Crypto.Age.Recipient ( ScryptRecipient (..), X25519Recipient (..) )
+import Crypto.Age.MlKem768X25519.Hpke
+  ( HpkeError, sealBaseWith, sealedFileKeySize )
+import Crypto.Age.MlKem768X25519.Kem
+  ( KemCiphertext
+  , KemRandomness
+  , bytesToKemCiphertext
+  , ciphertextSize
+  , kemCiphertextToBytes
+  )
+import Crypto.Age.Recipient
+  ( ScryptRecipient (..), X25519Recipient (..), XWingRecipient (..) )
 import Crypto.Age.Scrypt
   ( Passphrase (..)
   , Salt
@@ -78,14 +98,17 @@ wrapFileKeyForScryptRecipient r fk = do
           , Scrypt.outputLength = 32
           }
 
-      wrapKey :: ScrubbedBytes
-      wrapKey = Scrypt.generate params passphrase salt
+      wrapKeyBs :: ScrubbedBytes
+      wrapKeyBs = Scrypt.generate params passphrase salt
+
+      wrapKey :: ChaCha20Poly1305.Key
+      wrapKey = Crypto.throwCryptoError $ ChaCha20Poly1305.key wrapKeyBs
 
       nonce :: ChaCha20Poly1305.Nonce
       nonce = Crypto.throwCryptoError $ ChaCha20Poly1305.nonce12 (BS.replicate 12 0x00)
 
       st :: ChaCha20Poly1305.State
-      st = Crypto.throwCryptoError $ ChaCha20Poly1305.initialize wrapKey nonce
+      st = ChaCha20Poly1305.initialize wrapKey nonce
 
       ciphertext :: ByteString
       st2 :: ChaCha20Poly1305.State
@@ -257,14 +280,17 @@ wrapFileKeyForX25519Recipient (X25519Recipient recipientPk) (X25519Identity send
   let prk :: HKDF.PRK Crypto.SHA256
       prk = HKDF.extract salt sharedSecret
 
-      wrapKey :: ScrubbedBytes
-      wrapKey = HKDF.expand prk info 32
+      wrapKeyBs :: ScrubbedBytes
+      wrapKeyBs = HKDF.expand prk info 32
+
+      wrapKey :: ChaCha20Poly1305.Key
+      wrapKey = Crypto.throwCryptoError $ ChaCha20Poly1305.key wrapKeyBs
 
       nonce :: ChaCha20Poly1305.Nonce
       nonce = Crypto.throwCryptoError $ ChaCha20Poly1305.nonce12 (BS.replicate 12 0x00)
 
       st :: ChaCha20Poly1305.State
-      st = Crypto.throwCryptoError $ ChaCha20Poly1305.initialize wrapKey nonce
+      st = ChaCha20Poly1305.initialize wrapKey nonce
 
       ciphertext :: ByteString
       st2 :: ChaCha20Poly1305.State
@@ -373,4 +399,125 @@ fromX25519RecipientStanza s =
     X25519RecipientStanza
       { xrsSenderPublicKey = ephemeralShare
       , xrsEncryptedFileKey
+      } = s
+
+-- | HPKE info string for the age X-Wing recipient.
+xWingInfo :: ByteString
+xWingInfo = "age-encryption.org/mlkem768x25519"
+
+-- | [X-Wing recipient stanza](https://c2sp.org/age@v1.1.0).
+data XWingRecipientStanza = XWingRecipientStanza
+  { -- | HPKE encapsulated key.
+    xwrsEnc :: !KemCiphertext
+  , -- | HPKE ciphertext wrapping the file key.
+    xwrsCiphertext :: !ByteString
+  } deriving stock (Show, Eq)
+
+-- | Error wrapping a file key in an X-Wing recipient stanza.
+data WrapXWingStanzaFileKeyError
+  = -- | HPKE sealing error.
+    WrapXWingStanzaFileKeyHpkeError !HpkeError
+  deriving stock (Show, Eq)
+
+-- | Wrap a 'FileKey' for an 'XWingRecipient'.
+wrapFileKeyForXWingRecipient ::
+  KemRandomness ->
+  XWingRecipient ->
+  FileKey ->
+  Either WrapXWingStanzaFileKeyError XWingRecipientStanza
+wrapFileKeyForXWingRecipient randomness (XWingRecipient encapKey) fk =
+  case sealBaseWith randomness encapKey xWingInfo BS.empty (BA.convert (fileKeyToBytes fk)) of
+    Left err -> Left (WrapXWingStanzaFileKeyHpkeError err)
+    Right (enc, ciphertext) ->
+      Right XWingRecipientStanza { xwrsEnc = enc, xwrsCiphertext = ciphertext }
+
+-- | X-Wing recipient stanza tag (i.e. the first stanza argument).
+--
+-- According to the
+-- [age specification](https://c2sp.org/age@v1.1.0), this is expected to be the
+-- string, @mlkem768x25519@.
+xWingStanzaTag :: ByteString
+xWingStanzaTag = "mlkem768x25519"
+
+-- | Error converting a 'Stanza' to an 'XWingRecipientStanza'.
+data ParseXWingStanzaError
+  = -- | Invalid tag.
+    ParseXWingStanzaInvalidTagError
+      -- | Expected tag.
+      !ByteString
+      -- | Actual tag.
+      !ByteString
+  | -- | Invalid number of arguments.
+    ParseXWingStanzaInvalidNumberOfArgumentsError
+      -- | Expected number of arguments.
+      !Int
+      -- | Actual number of arguments.
+      !Int
+  | -- | Error decoding the HPKE encapsulated key from base64.
+    ParseXWingStanzaEncBase64DecodingError
+      -- | Base64 decoding error.
+      !Text
+  | -- | Invalid HPKE encapsulated key size.
+    ParseXWingStanzaInvalidEncSizeError
+      -- | Expected encapsulated key size in bytes.
+      !Int
+      -- | Actual encapsulated key size in bytes.
+      !Int
+  | -- | Invalid stanza body size.
+    ParseXWingStanzaInvalidBodySizeError
+      -- | Expected body size in bytes.
+      !Int
+      -- | Actual body size in bytes.
+      !Int
+  deriving stock (Show, Eq)
+
+-- | Convert a 'Stanza' to an 'XWingRecipientStanza'.
+toXWingRecipientStanza :: Stanza -> Either ParseXWingStanzaError XWingRecipientStanza
+toXWingRecipientStanza s = do
+  unless (sTag == xWingStanzaTag) $ Left (ParseXWingStanzaInvalidTagError xWingStanzaTag sTag)
+
+  encB64 <-
+    case sArgs of
+      [arg] -> Right arg
+      _ ->
+        -- We add 1 because, technically, the tag is a stanza argument too.
+        Left $ ParseXWingStanzaInvalidNumberOfArgumentsError 2 (length sArgs + 1)
+
+  encBs <-
+    case decodeBase64StdUnpadded encB64 of
+      Left err -> Left (ParseXWingStanzaEncBase64DecodingError err)
+      Right bs -> Right bs
+
+  enc <-
+    case bytesToKemCiphertext encBs of
+      Nothing -> Left (ParseXWingStanzaInvalidEncSizeError ciphertextSize (BS.length encBs))
+      Just c -> Right c
+
+  -- Check the body size before any decryption to mitigate a partitioning
+  -- oracle attack.
+  unless (actualBodyLength == sealedFileKeySize) $ Left (ParseXWingStanzaInvalidBodySizeError sealedFileKeySize actualBodyLength)
+
+  Right XWingRecipientStanza { xwrsEnc = enc, xwrsCiphertext = sBody }
+  where
+    Stanza
+      { sTag
+      , sArgs
+      , sBody
+      } = s
+
+    actualBodyLength :: Int
+    actualBodyLength = BS.length sBody
+
+-- | Convert an 'XWingRecipientStanza' to a 'Stanza'.
+fromXWingRecipientStanza :: XWingRecipientStanza -> Stanza
+fromXWingRecipientStanza s =
+  Stanza
+    { sTag = xWingStanzaTag
+    , sArgs = [encodeBase64StdUnpadded (kemCiphertextToBytes xwrsEnc)]
+    , sBody = xwrsCiphertext
+    }
+  where
+    XWingRecipientStanza
+      { xwrsEnc
+      , xwrsCiphertext
       } = s
