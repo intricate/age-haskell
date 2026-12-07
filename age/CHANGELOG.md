@@ -8,6 +8,8 @@
   `ScrubbedBytes` in public signatures now comes from `ram`.
 - `Recipients`, `Identity`, `EncryptError`, and `UnwrapStanzaError` gained
   X-Wing constructors.
+- Rename `DecodeX25519RecipientInvalidSecretKeySizeError` to
+  `DecodeX25519RecipientInvalidPublicKeySizeError`.
 
 ## 0.0.1.0 -- 2025-09-15
 

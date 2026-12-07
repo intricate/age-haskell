@@ -92,8 +92,8 @@ data DecodeX25519RecipientError
       !Bech32.HumanReadablePart
   | -- | Invalid Bech32 data part.
     DecodeX25519RecipientInvalidDataPartError
-  | -- | Invalid Curve25519 secret key size.
-    DecodeX25519RecipientInvalidSecretKeySizeError
+  | -- | Invalid Curve25519 public key size.
+    DecodeX25519RecipientInvalidPublicKeySizeError
   deriving stock (Show, Eq)
 
 -- | Decode an 'X25519Recipient' from
@@ -109,7 +109,7 @@ decodeX25519Recipient t = do
       Nothing -> Left DecodeX25519RecipientInvalidDataPartError
       Just bs -> Right bs
   case bytesToX25519Recipient dpBs of
-    Nothing -> Left DecodeX25519RecipientInvalidSecretKeySizeError
+    Nothing -> Left DecodeX25519RecipientInvalidPublicKeySizeError
     Just r -> Right r
 
 -- | [X-Wing recipient](https://c2sp.org/age@v1.1.0).
