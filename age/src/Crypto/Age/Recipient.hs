@@ -4,6 +4,7 @@ module Crypto.Age.Recipient
     Recipients (..)
     -- * @scrypt@
   , ScryptRecipient (..)
+  , mkScryptRecipient
     -- * X25519
   , X25519Recipient (..)
   , bytesToX25519Recipient
@@ -24,7 +25,7 @@ import qualified Codec.Binary.Bech32 as Bech32
 import Control.Monad ( when )
 import Crypto.Age.Internal.MlKem768X25519.Kem
   ( KemEncapKey, bytesToKemEncapKey, kemEncapKeyToBytes )
-import Crypto.Age.Scrypt ( Passphrase, Salt, WorkFactor )
+import Crypto.Age.Scrypt ( Passphrase, WorkFactor, defaultWorkFactor )
 import qualified Crypto.Error as Crypto
 import qualified Crypto.PubKey.Curve25519 as Curve25519
 import Data.Bifunctor ( first )
@@ -38,11 +39,19 @@ import Prelude
 data ScryptRecipient = ScryptRecipient
   { -- | Passphrase.
     srPassphrase :: !Passphrase
-  , -- | Salt.
-    srSalt :: !Salt
   , -- | @scrypt@ work factor.
     srWorkFactor :: !WorkFactor
   } deriving stock (Show, Eq)
+
+-- | Construct a 'ScryptRecipient' with the default work factor.
+--
+-- See 'defaultWorkFactor'.
+mkScryptRecipient :: Passphrase -> ScryptRecipient
+mkScryptRecipient p =
+  ScryptRecipient
+    { srPassphrase = p
+    , srWorkFactor = defaultWorkFactor
+    }
 
 -- | [X25519 recipient](https://github.com/C2SP/C2SP/blob/91935d7157cb3860351ffebbad1e6f6153e8efc8/age.md#the-x25519-recipient-type).
 newtype X25519Recipient = X25519Recipient

@@ -22,13 +22,12 @@ import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import Prelude
 import Test.Crypto.Age.Identity.Gen ( genXWingIdentity )
-import Test.Crypto.Age.Scrypt.Gen ( genPassphrase, genSalt, genWorkFactor )
+import Test.Crypto.Age.Scrypt.Gen ( genPassphrase, genWorkFactor )
 
 genScryptRecipient :: Gen ScryptRecipient
 genScryptRecipient =
   ScryptRecipient
     <$> genPassphrase
-    <*> genSalt
     <*> genWorkFactor
 
 genX25519Recipient :: Gen X25519Recipient

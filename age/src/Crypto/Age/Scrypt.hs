@@ -9,6 +9,7 @@ module Crypto.Age.Scrypt
   , Salt (Salt)
   , bytesToSalt
   , saltToBytes
+  , generateSalt
 
     -- * Work factor
   , WorkFactor (WorkFactor)
@@ -16,9 +17,12 @@ module Crypto.Age.Scrypt
   , mkWorkFactor
   , workFactorBuilder
   , workFactorParser
+  , defaultWorkFactor
+  , defaultMaxWorkFactor
   ) where
 
 import Control.Monad ( when )
+import qualified Crypto.Random as Crypto
 import Data.Attoparsec.ByteString ( Parser, endOfInput, peekWord8' )
 import Data.Attoparsec.ByteString.Char8 ( decimal )
 import Data.ByteArray ( ScrubbedBytes )
@@ -59,6 +63,10 @@ bytesToSalt bs
 -- | Get the raw bytes associated with a 'Salt'.
 saltToBytes :: Salt -> ByteString
 saltToBytes = unSalt
+
+-- | Randomly generate a 'Salt' from the operating system's CSPRNG.
+generateSalt :: IO Salt
+generateSalt = MkSalt <$> Crypto.getRandomBytes 16
 
 -- | Minimum work factor (@1@).
 minWorkFactor :: Word8
@@ -114,3 +122,16 @@ workFactorParser = do
   when (parsedDigits > 64) $
     fail "expected integer less than 65"
   pure $ MkWorkFactor (fromIntegral parsedDigits)
+
+-- | Default work factor used when encrypting (@18@).
+--
+-- This matches the Go reference implementation, which targets about one
+-- second on a modern machine.
+defaultWorkFactor :: WorkFactor
+defaultWorkFactor = MkWorkFactor 18
+
+-- | Default maximum work factor accepted when decrypting (@22@).
+--
+-- This matches the Go reference implementation.
+defaultMaxWorkFactor :: WorkFactor
+defaultMaxWorkFactor = MkWorkFactor 22

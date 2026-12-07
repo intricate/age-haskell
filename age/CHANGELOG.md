@@ -13,6 +13,12 @@
 - `encodeX25519Recipient`, `encodeX25519Identity`, and `encodeXWingIdentity`
   return `Text` instead of `Either Bech32.EncodingError Text`. Encoding can't
   fail for keys of these sizes.
+- Fix salt reuse for `scrypt` recipients. `ScryptRecipient` no longer holds a
+  salt. A fresh one is generated for each encryption, as the spec requires.
+- Add `mkScryptRecipient` and `mkScryptIdentity`, which default the work
+  factor to 18 and the maximum work factor to 22, matching Go age.
+- Export `Passphrase`, `WorkFactor`, `mkWorkFactor`, `defaultWorkFactor`, and
+  `defaultMaxWorkFactor` from `Crypto.Age`.
 
 ## 0.0.1.0 -- 2025-09-15
 

@@ -4,6 +4,7 @@ module Crypto.Age.Identity
 
     -- ** @scrypt@
   , ScryptIdentity (..)
+  , mkScryptIdentity
 
     -- ** X25519
   , X25519Identity (..)
@@ -36,7 +37,7 @@ import Crypto.Age.Internal.MlKem768X25519.Kem
   , kemDecapToEncap
   )
 import Crypto.Age.Recipient ( X25519Recipient (..), XWingRecipient (..) )
-import Crypto.Age.Scrypt ( Passphrase, WorkFactor )
+import Crypto.Age.Scrypt ( Passphrase, WorkFactor, defaultMaxWorkFactor )
 import qualified Crypto.Error as Crypto
 import qualified Crypto.PubKey.Curve25519 as Curve25519
 import Data.Bifunctor ( first )
@@ -53,6 +54,16 @@ data ScryptIdentity = ScryptIdentity
   , -- | Maximum work factor permitted for this identity.
     siMaxWorkFactor :: !WorkFactor
   } deriving stock (Show, Eq)
+
+-- | Construct a 'ScryptIdentity' with the default maximum work factor.
+--
+-- See 'defaultMaxWorkFactor'.
+mkScryptIdentity :: Passphrase -> ScryptIdentity
+mkScryptIdentity p =
+  ScryptIdentity
+    { siPassphrase = p
+    , siMaxWorkFactor = defaultMaxWorkFactor
+    }
 
 -- | [X25519 identity](https://github.com/C2SP/C2SP/blob/91935d7157cb3860351ffebbad1e6f6153e8efc8/age.md#the-x25519-recipient-type).
 --
