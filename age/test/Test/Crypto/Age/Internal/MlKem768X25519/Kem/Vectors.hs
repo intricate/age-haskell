@@ -2,7 +2,7 @@
 
 -- | X-Wing (mlkem768x25519) known-answer vectors from
 -- <https://github.com/dconnolly/draft-connolly-cfrg-xwing-kem spec/test-vectors.json>.
-module Test.Crypto.Age.MlKem768X25519.Kem.Vectors
+module Test.Crypto.Age.Internal.MlKem768X25519.Kem.Vectors
   ( KatVector (..)
   , loadKatVectors
   ) where

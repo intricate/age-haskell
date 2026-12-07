@@ -28,7 +28,7 @@ module Crypto.Age.Identity
 
 import qualified Codec.Binary.Bech32 as Bech32
 import Control.Monad ( when )
-import Crypto.Age.MlKem768X25519.Kem
+import Crypto.Age.Internal.MlKem768X25519.Kem
   ( KemDecapKey
   , bytesToKemDecapKey
   , generateKemKeyPair

@@ -1,12 +1,12 @@
 {-# LANGUAGE TemplateHaskell #-}
 
-module Test.Crypto.Age.MlKem768X25519.Hpke
+module Test.Crypto.Age.Internal.MlKem768X25519.Hpke
   ( tests
   ) where
 
-import Crypto.Age.MlKem768X25519.Hpke
+import Crypto.Age.Internal.MlKem768X25519.Hpke
   ( HpkeError (..), openBase, sealBaseWith )
-import Crypto.Age.MlKem768X25519.Kem
+import Crypto.Age.Internal.MlKem768X25519.Kem
   ( KemDecapKey
   , KemEncapKey
   , KemRandomness
@@ -32,7 +32,7 @@ import Hedgehog
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import Prelude
-import Test.Crypto.Age.MlKem768X25519.Kem.Gen
+import Test.Crypto.Age.Internal.MlKem768X25519.Kem.Gen
   ( genRandomnessBytes, genSeed )
 
 tests :: IO Bool

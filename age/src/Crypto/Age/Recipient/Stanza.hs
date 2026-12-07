@@ -31,16 +31,16 @@ module Crypto.Age.Recipient.Stanza
 import Control.Monad ( unless, when )
 import Crypto.Age.Header ( Stanza (..) )
 import Crypto.Age.Identity ( X25519Identity (..) )
-import Crypto.Age.Key ( FileKey, fileKeyToBytes )
-import Crypto.Age.MlKem768X25519.Hpke
+import Crypto.Age.Internal.MlKem768X25519.Hpke
   ( HpkeError, sealBaseWith, sealedFileKeySize )
-import Crypto.Age.MlKem768X25519.Kem
+import Crypto.Age.Internal.MlKem768X25519.Kem
   ( KemCiphertext
   , KemRandomness
   , bytesToKemCiphertext
   , ciphertextSize
   , kemCiphertextToBytes
   )
+import Crypto.Age.Key ( FileKey, fileKeyToBytes )
 import Crypto.Age.Recipient
   ( ScryptRecipient (..), X25519Recipient (..), XWingRecipient (..) )
 import Crypto.Age.Scrypt

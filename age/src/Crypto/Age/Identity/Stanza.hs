@@ -28,8 +28,8 @@ import Crypto.Age.Identity
   , X25519Identity (..)
   , XWingIdentity (..)
   )
+import Crypto.Age.Internal.MlKem768X25519.Hpke ( HpkeError (..), openBase )
 import Crypto.Age.Key ( FileKey, bytesToFileKey )
-import Crypto.Age.MlKem768X25519.Hpke ( HpkeError (..), openBase )
 import Crypto.Age.Recipient.Stanza
   ( ParseScryptStanzaError (..)
   , ParseX25519StanzaError (..)

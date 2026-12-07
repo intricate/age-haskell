@@ -8,7 +8,9 @@
 -- KEM, @HKDF-SHA256@, and @ChaCha20-Poly1305@. This is a low-level building
 -- block for the age @mlkem768x25519@ recipient; to encrypt or decrypt, use
 -- "Crypto.Age".
-module Crypto.Age.MlKem768X25519.Hpke
+--
+-- This is an internal module. Its API may change in any release.
+module Crypto.Age.Internal.MlKem768X25519.Hpke
   ( -- * Errors
     HpkeError (..)
 
@@ -23,7 +25,7 @@ module Crypto.Age.MlKem768X25519.Hpke
   , sealedFileKeySize
   ) where
 
-import Crypto.Age.MlKem768X25519.Kem
+import Crypto.Age.Internal.MlKem768X25519.Kem
   ( KemCiphertext
   , KemDecapKey
   , KemEncapKey

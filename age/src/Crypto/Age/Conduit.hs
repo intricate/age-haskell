@@ -45,7 +45,7 @@ import Crypto.Age.Identity
   ( Identity, X25519Identity (..), generateX25519Identity )
 import Crypto.Age.Identity.Stanza
   ( UnwrapStanzaError, unwrapStanzasWithIdentities )
-import Crypto.Age.MlKem768X25519.Kem
+import Crypto.Age.Internal.MlKem768X25519.Kem
   ( KemRandomness, generateKemRandomness )
 import Crypto.Age.Key
   ( FileKey
