@@ -20,7 +20,7 @@ category:            Cryptography
 homepage:            https://github.com/intricate/age-haskell
 bug-reports:         https://github.com/intricate/age-haskell/issues
 build-type:          Simple
-tested-with:         GHC == 9.8.2, GHC == 9.4.8
+tested-with:         GHC == 9.4.8, GHC == 9.6.7, GHC == 9.8.4, GHC == 9.10.3, GHC == 9.12.4
 extra-source-files:
   README.md
   test/golden/**/*.bin
