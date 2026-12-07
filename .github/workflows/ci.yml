@@ -52,3 +52,45 @@ jobs:
 
       - name: Test
         run: cabal test all
+
+  interop:
+    name: Interop (Go age)
+    runs-on: ubuntu-latest
+    env:
+      GHC_VERSION: "9.10.3"
+      AGE_VERSION: "v1.3.2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: haskell-actions/setup@v2
+        id: setup
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: latest
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Install Go age
+        run: |
+          go install "filippo.io/age/cmd/...@${AGE_VERSION}"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Plan
+        run: cabal build all --dry-run
+
+      # Reuses the store the build job saves for the same GHC.
+      - name: Restore cabal store
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: ${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('dist-newstyle/cache/plan.json') }}
+          restore-keys: ${{ runner.os }}-ghc-${{ env.GHC_VERSION }}-
+
+      - name: Build age-interop
+        run: cabal build age-interop
+
+      - name: Round-trip against Go age
+        run: age-interop/scripts/roundtrip.sh
