@@ -8,23 +8,27 @@ module Test.Crypto.Age.Scrypt
 import Crypto.Age.Scrypt
   ( WorkFactor
   , bytesToSalt
+  , mkPassphrase
   , mkWorkFactor
   , saltToBytes
   , workFactorBuilder
   , workFactorParser
   )
 import Data.Attoparsec.ByteString ( parseOnly )
+import qualified Data.ByteArray as BA
 import Data.ByteString ( ByteString )
 import qualified Data.ByteString as BS
 import Data.ByteString.Builder ( Builder, toLazyByteString )
 import qualified Data.ByteString.Builder as Builder
+import Data.Maybe ( isJust )
 import Data.Word ( Word8 )
 import Hedgehog
-  ( Property, checkParallel, discover, forAll, property, tripping )
+  ( Property, checkParallel, discover, forAll, property, tripping, (===) )
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import Prelude
 import Test.Crypto.Age.Scrypt.Gen ( genSalt, genWorkFactorInRange )
+import Test.Gen ( genByteArray )
 import Test.Golden ( goldenTestWithEncoderAndDecoder )
 
 tests :: IO Bool
@@ -55,6 +59,12 @@ prop_roundTrip_saltBytes = property $ do
     salt
     saltToBytes
     bytesToSalt
+
+-- | Test that 'mkPassphrase' only returns 'Just' for a non-empty passphrase.
+prop_mkPassphrase :: Property
+prop_mkPassphrase = property $ do
+  bs <- forAll $ genByteArray (Range.constant 0 64)
+  isJust (mkPassphrase bs) === not (BA.null bs)
 
 -- | Test that 'mkWorkFactor' only returns 'Just' when given an integer
 -- @0 < n <= 64@.

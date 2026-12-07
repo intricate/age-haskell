@@ -81,7 +81,8 @@ module Crypto.Age
   , DecodeXWingRecipientError (..)
 
     -- * @scrypt@ parameters
-  , Passphrase (..)
+  , Passphrase (Passphrase)
+  , mkPassphrase
   , WorkFactor (WorkFactor)
   , mkWorkFactor
   , defaultWorkFactor
@@ -142,9 +143,10 @@ import Crypto.Age.Recipient
   , xWingRecipientToBytes
   )
 import Crypto.Age.Scrypt
-  ( Passphrase (..)
+  ( Passphrase (Passphrase)
   , WorkFactor (WorkFactor)
   , defaultMaxWorkFactor
   , defaultWorkFactor
+  , mkPassphrase
   , mkWorkFactor
   )

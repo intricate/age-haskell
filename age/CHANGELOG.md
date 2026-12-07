@@ -17,8 +17,10 @@
   salt. A fresh one is generated for each encryption, as the spec requires.
 - Add `mkScryptRecipient` and `mkScryptIdentity`, which default the work
   factor to 18 and the maximum work factor to 22, matching Go age.
-- Export `Passphrase`, `WorkFactor`, `mkWorkFactor`, `defaultWorkFactor`, and
-  `defaultMaxWorkFactor` from `Crypto.Age`.
+- Reject empty passphrases. `Passphrase` is now built with `mkPassphrase`,
+  which returns `Nothing` for empty input, matching Go age.
+- Export `Passphrase`, `mkPassphrase`, `WorkFactor`, `mkWorkFactor`,
+  `defaultWorkFactor`, and `defaultMaxWorkFactor` from `Crypto.Age`.
 
 ## 0.0.1.0 -- 2025-09-15
 

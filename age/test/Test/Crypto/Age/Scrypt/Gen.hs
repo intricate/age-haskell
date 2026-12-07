@@ -6,7 +6,7 @@ module Test.Crypto.Age.Scrypt.Gen
   ) where
 
 import Crypto.Age.Scrypt
-  ( Passphrase (..), Salt, WorkFactor, bytesToSalt, mkWorkFactor )
+  ( Passphrase, Salt, WorkFactor, bytesToSalt, mkPassphrase, mkWorkFactor )
 import Data.Word ( Word8 )
 import Hedgehog ( Gen, Range )
 import qualified Hedgehog.Gen as Gen
@@ -15,7 +15,7 @@ import Prelude
 import Test.Gen ( genByteArray )
 
 genPassphrase :: Gen Passphrase
-genPassphrase = Passphrase <$> genByteArray (Range.constant 0 64)
+genPassphrase = Gen.just (mkPassphrase <$> genByteArray (Range.constant 1 64))
 
 genSalt :: Gen Salt
 genSalt = do

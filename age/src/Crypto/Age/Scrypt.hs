@@ -3,7 +3,9 @@
 -- | @scrypt@-related types and utilities.
 module Crypto.Age.Scrypt
   ( -- * Passphrase
-    Passphrase (..)
+    Passphrase (Passphrase)
+  , unPassphrase
+  , mkPassphrase
 
     -- * Salt
   , Salt (Salt)
@@ -26,6 +28,7 @@ import qualified Crypto.Random as Crypto
 import Data.Attoparsec.ByteString ( Parser, endOfInput, peekWord8' )
 import Data.Attoparsec.ByteString.Char8 ( decimal )
 import Data.ByteArray ( ScrubbedBytes )
+import qualified Data.ByteArray as BA
 import Data.ByteString ( ByteString )
 import qualified Data.ByteString as BS
 import Data.ByteString.Builder ( Builder )
@@ -37,9 +40,22 @@ import Prelude
 --
 -- Note that this type's 'Eq' instance performs a constant-time equality
 -- check.
-newtype Passphrase = Passphrase
+newtype Passphrase = MkPassphrase
   { unPassphrase :: ScrubbedBytes }
   deriving newtype (Show, Eq)
+
+pattern Passphrase :: ScrubbedBytes -> Passphrase
+pattern Passphrase bs <- MkPassphrase bs
+
+{-# COMPLETE Passphrase #-}
+
+-- | Construct a 'Passphrase'.
+--
+-- An empty passphrase is rejected with 'Nothing'.
+mkPassphrase :: ScrubbedBytes -> Maybe Passphrase
+mkPassphrase bs
+  | BA.null bs = Nothing
+  | otherwise = Just (MkPassphrase bs)
 
 -- | @scrypt@ salt.
 newtype Salt = MkSalt
