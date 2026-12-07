@@ -36,6 +36,7 @@ module Crypto.Age
   , Identity (..)
     -- ** @scrypt@
   , ScryptIdentity (..)
+  , mkScryptIdentity
     -- ** X25519
   , X25519Identity (..)
     -- *** Construction
@@ -63,6 +64,7 @@ module Crypto.Age
   , Recipients (..)
     -- ** @scrypt@
   , ScryptRecipient (..)
+  , mkScryptRecipient
     -- ** X25519
   , X25519Recipient (..)
   , bytesToX25519Recipient
@@ -77,6 +79,14 @@ module Crypto.Age
   , encodeXWingRecipient
   , decodeXWingRecipient
   , DecodeXWingRecipientError (..)
+
+    -- * @scrypt@ parameters
+  , Passphrase (Passphrase)
+  , mkPassphrase
+  , WorkFactor (WorkFactor)
+  , mkWorkFactor
+  , defaultWorkFactor
+  , defaultMaxWorkFactor
   ) where
 
 import Crypto.Age.Armor
@@ -109,6 +119,7 @@ import Crypto.Age.Identity
   , encodeXWingIdentity
   , generateX25519Identity
   , generateXWingIdentity
+  , mkScryptIdentity
   , toX25519Recipient
   , toXWingRecipient
   , x25519IdentityToBytes
@@ -127,6 +138,15 @@ import Crypto.Age.Recipient
   , decodeXWingRecipient
   , encodeX25519Recipient
   , encodeXWingRecipient
+  , mkScryptRecipient
   , x25519RecipientToBytes
   , xWingRecipientToBytes
+  )
+import Crypto.Age.Scrypt
+  ( Passphrase (Passphrase)
+  , WorkFactor (WorkFactor)
+  , defaultMaxWorkFactor
+  , defaultWorkFactor
+  , mkPassphrase
+  , mkWorkFactor
   )

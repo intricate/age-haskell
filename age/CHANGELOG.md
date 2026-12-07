@@ -8,6 +8,21 @@
   `ScrubbedBytes` in public signatures now comes from `ram`.
 - `Recipients`, `Identity`, `EncryptError`, and `UnwrapStanzaError` gained
   X-Wing constructors.
+- Rename `DecodeX25519RecipientInvalidSecretKeySizeError` to
+  `DecodeX25519RecipientInvalidPublicKeySizeError`.
+- `encodeX25519Recipient`, `encodeX25519Identity`, and `encodeXWingIdentity`
+  return `Text` instead of `Either Bech32.EncodingError Text`. Encoding can't
+  fail for keys of these sizes.
+- Fix salt reuse for `scrypt` recipients. `ScryptRecipient` no longer holds a
+  salt. A fresh one is generated for each encryption, as the spec requires.
+- Add `mkScryptRecipient` and `mkScryptIdentity`, which default the work
+  factor to 18 and the maximum work factor to 22, matching Go age.
+- Reject empty passphrases. `Passphrase` is now built with `mkPassphrase`,
+  which returns `Nothing` for empty input, matching Go age.
+- Lower the maximum `scrypt` work factor from 64 to 30, matching Go age.
+  Files with a larger work factor fail to parse.
+- Export `Passphrase`, `mkPassphrase`, `WorkFactor`, `mkWorkFactor`,
+  `defaultWorkFactor`, and `defaultMaxWorkFactor` from `Crypto.Age`.
 
 ## 0.0.1.0 -- 2025-09-15
 

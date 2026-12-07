@@ -137,13 +137,10 @@ runKeygen KeygenOptions{koPostQuantum, koOutput} = do
     if koPostQuantum
       then do
         i <- generateXWingIdentity
-        sk <- orDie (encodeXWingIdentity i)
-        pure (sk, encodeXWingRecipient (toXWingRecipient i))
+        pure (encodeXWingIdentity i, encodeXWingRecipient (toXWingRecipient i))
       else do
         i <- generateX25519Identity
-        sk <- orDie (encodeX25519Identity i)
-        r <- orDie (encodeX25519Recipient (toX25519Recipient i))
-        pure (sk, r)
+        pure (encodeX25519Identity i, encodeX25519Recipient (toX25519Recipient i))
   T.writeFile koOutput (T.unlines ["# public key: " <> recipient, secretKey])
   T.putStrLn recipient
 

@@ -80,14 +80,17 @@ data ScryptRecipientStanza = ScryptRecipientStanza
     srsEncryptedFileKey :: !ByteString
   } deriving stock (Show, Eq)
 
--- | Wrap a 'FileKey' for an 'ScryptRecipient'.
+-- | Wrap a 'FileKey' for a 'ScryptRecipient'.
+--
+-- The 'Salt' must be freshly generated for each file.
 wrapFileKeyForScryptRecipient ::
+  Salt ->
   ScryptRecipient ->
   FileKey ->
   ScryptRecipientStanza
-wrapFileKeyForScryptRecipient r fk = do
-  let salt :: ByteString
-      salt = "age-encryption.org/v1/scrypt" <> saltToBytes srSalt
+wrapFileKeyForScryptRecipient salt r fk = do
+  let saltBs :: ByteString
+      saltBs = "age-encryption.org/v1/scrypt" <> saltToBytes salt
 
       params :: Scrypt.Parameters
       params =
@@ -99,7 +102,7 @@ wrapFileKeyForScryptRecipient r fk = do
           }
 
       wrapKeyBs :: ScrubbedBytes
-      wrapKeyBs = Scrypt.generate params passphrase salt
+      wrapKeyBs = Scrypt.generate params passphrase saltBs
 
       wrapKey :: ChaCha20Poly1305.Key
       wrapKey = Crypto.throwCryptoError $ ChaCha20Poly1305.key wrapKeyBs
@@ -118,14 +121,13 @@ wrapFileKeyForScryptRecipient r fk = do
       authTag = ChaCha20Poly1305.finalize st2
 
   ScryptRecipientStanza
-    { srsSalt = srSalt
+    { srsSalt = salt
     , srsWorkFactor = srWorkFactor
     , srsEncryptedFileKey = ciphertext <> BA.convert authTag
     }
   where
     ScryptRecipient
       { srPassphrase = Passphrase passphrase
-      , srSalt
       , srWorkFactor
       } = r
 

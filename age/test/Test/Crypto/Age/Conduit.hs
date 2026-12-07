@@ -10,6 +10,7 @@ import Crypto.Age.Conduit
   , conduitEncryptEitherPure
   , decryptPayloadChunk
   , encryptPayloadChunk
+  , mkRecipientEncryptionParams
   , sinkDecryptEither
   )
 import Crypto.Age.Identity
@@ -29,10 +30,13 @@ import Hedgehog
   , annotateShow
   , checkParallel
   , discover
+  , evalIO
+  , failure
   , forAll
   , forAllWith
   , property
   , tripping
+  , (/==)
   , (===)
   )
 import qualified Hedgehog.Gen as Gen
@@ -45,7 +49,7 @@ import Test.Crypto.Age.Key.Render
   ( unsafeRenderFileKey, unsafeRenderPayloadKey )
 import Test.Crypto.Age.Payload.Counter.Gen ( genPayloadChunkCounter )
 import Test.Crypto.Age.Payload.Plaintext.Gen ( genPlaintextPayloadChunk )
-import Test.Crypto.Age.Recipient.Gen ( genX25519Recipients )
+import Test.Crypto.Age.Recipient.Gen ( genScryptRecipient, genX25519Recipients )
 import Test.Crypto.Age.Scrypt.Gen ( genSalt, genWorkFactorInRange )
 
 tests :: IO Bool
@@ -117,6 +121,18 @@ prop_roundTrip_conduitEncryptDecrypt = property $ do
           Just (Left err) -> pure (Left err)
           Just (Right bs) -> go (acc <> bs)
 
+-- | Test that 'mkRecipientEncryptionParams' generates a fresh salt each time
+-- for the same 'ScryptRecipient'.
+prop_mkRecipientEncryptionParams_freshScryptSalt :: Property
+prop_mkRecipientEncryptionParams_freshScryptSalt = property $ do
+  recipient <- forAll genScryptRecipient
+  params1 <- evalIO (mkRecipientEncryptionParams (RecipientsScrypt recipient))
+  params2 <- evalIO (mkRecipientEncryptionParams (RecipientsScrypt recipient))
+  case (params1, params2) of
+    (RecipientEncryptionParamsScrypt _ salt1, RecipientEncryptionParamsScrypt _ salt2) ->
+      salt1 /== salt2
+    _ -> failure
+
 ------------------------------------------------------------------------------
 -- Generators
 ------------------------------------------------------------------------------
@@ -135,12 +151,10 @@ genSenderIdentityAndRecipients =
         { siPassphrase
         , siMaxWorkFactor = WorkFactor maxWorkFactor
         } <- genScryptIdentity
-      salt <- genSalt
       workFactor <- genWorkFactorInRange (Range.constant 1 maxWorkFactor)
       let recipient =
             ScryptRecipient
               { srPassphrase = siPassphrase
-              , srSalt = salt
               , srWorkFactor = workFactor
               }
       pure (IdentityScrypt identity, RecipientsScrypt recipient)
@@ -165,7 +179,7 @@ genSenderIdentityAndRecipients =
 genRecipientEncryptionParams :: Recipients -> Gen RecipientEncryptionParams
 genRecipientEncryptionParams recipients =
   case recipients of
-    RecipientsScrypt r -> pure (RecipientEncryptionParamsScrypt r)
+    RecipientsScrypt r -> RecipientEncryptionParamsScrypt r <$> genSalt
     RecipientsX25519 rs ->
       RecipientEncryptionParamsX25519
         <$> mapM (\r -> (,) r <$> genX25519Identity) rs

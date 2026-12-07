@@ -21,7 +21,6 @@ import Crypto.Age.Recipient
   )
 import qualified Data.ByteArray as BA
 import qualified Data.ByteString as BS
-import Data.Text ( Text )
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Hedgehog
@@ -62,7 +61,7 @@ prop_roundTrip_encodeDecodeX25519Recipient = property $ do
   recipient <- forAll genX25519Recipient
   tripping
     recipient
-    unsafeEncodeX25519Recipient
+    encodeX25519Recipient
     decodeX25519Recipient
 
 prop_golden_x25519Recipient_bytes :: Property
@@ -76,7 +75,7 @@ prop_golden_x25519Recipient_bytes =
 prop_golden_x25519Recipient_bech32 :: Property
 prop_golden_x25519Recipient_bech32 =
   goldenTestWithEncoderAndDecoder
-    (TE.encodeUtf8 . unsafeEncodeX25519Recipient)
+    (TE.encodeUtf8 . encodeX25519Recipient)
     (decodeX25519Recipient . TE.decodeUtf8)
     goldenX25519Recipient
     "test/golden/bech32/x25519-recipient/golden.txt"
@@ -142,13 +141,3 @@ goldenXWingRecipient =
   case bytesToXWingRecipient (BS.replicate 1216 0x41) of
     Nothing -> error "goldenXWingRecipient: impossible: could not construct XWingRecipient"
     Just x -> x
-
-------------------------------------------------------------------------------
--- Helpers
-------------------------------------------------------------------------------
-
-unsafeEncodeX25519Recipient :: X25519Recipient -> Text
-unsafeEncodeX25519Recipient i =
-  case encodeX25519Recipient i of
-    Left err -> error $ "unsafeEncodeX25519Recipient: impossible: error encoding X25519Recipient: " <> show err
-    Right t -> t

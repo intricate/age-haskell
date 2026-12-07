@@ -95,6 +95,7 @@ import Crypto.Age.Recipient.Stanza
   , wrapFileKeyForX25519Recipient
   , wrapFileKeyForXWingRecipient
   )
+import Crypto.Age.Scrypt ( Salt, generateSalt )
 import qualified Crypto.Cipher.ChaChaPoly1305 as ChaCha20Poly1305
 import qualified Crypto.Error as Crypto
 import qualified Crypto.MAC.Poly1305 as Poly1305
@@ -264,7 +265,7 @@ conduitEncryptPayload fileKey payloadKeyNonce = do
 
 -- | Recipient-specific encryption parameters.
 data RecipientEncryptionParams
-  = RecipientEncryptionParamsScrypt !ScryptRecipient
+  = RecipientEncryptionParamsScrypt !ScryptRecipient !Salt
   | RecipientEncryptionParamsX25519 !(NonEmpty (X25519Recipient, X25519Identity))
   | RecipientEncryptionParamsXWing !(NonEmpty (XWingRecipient, KemRandomness))
   deriving stock (Show, Eq)
@@ -272,7 +273,7 @@ data RecipientEncryptionParams
 -- | Construct 'RecipientEncryptionParams' for the provided 'Recipients'.
 mkRecipientEncryptionParams :: Recipients -> IO RecipientEncryptionParams
 mkRecipientEncryptionParams = \case
-  RecipientsScrypt r -> pure (RecipientEncryptionParamsScrypt r)
+  RecipientsScrypt r -> RecipientEncryptionParamsScrypt r <$> generateSalt
   RecipientsX25519 rs ->
     RecipientEncryptionParamsX25519
       <$> mapM (\r -> (,) r <$> generateX25519Identity) rs
@@ -314,8 +315,8 @@ conduitEncryptEitherPure recipientParams fileKey payloadKeyNonce = do
   let stanzasRes :: Either EncryptError (NonEmpty Stanza)
       stanzasRes =
         case recipientParams of
-          RecipientEncryptionParamsScrypt r ->
-            Right . NE.singleton $ fromScryptRecipientStanza (wrapFileKeyForScryptRecipient r fileKey)
+          RecipientEncryptionParamsScrypt r salt ->
+            Right . NE.singleton $ fromScryptRecipientStanza (wrapFileKeyForScryptRecipient salt r fileKey)
           RecipientEncryptionParamsX25519 ris ->
             first EncryptWrapX25519StanzaFileKeyError $
               mapM

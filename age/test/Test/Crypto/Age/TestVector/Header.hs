@@ -15,7 +15,7 @@ import Crypto.Age.Identity
   , decodeX25519Identity
   , decodeXWingIdentity
   )
-import Crypto.Age.Scrypt ( Passphrase (..), WorkFactor (..), mkWorkFactor )
+import Crypto.Age.Scrypt ( Passphrase, WorkFactor (..), mkPassphrase, mkWorkFactor )
 import qualified Crypto.Hash as Crypto
 import Data.Attoparsec.ByteString
   ( Parser, many1', notInClass, skipWhile, takeTill, takeWhile )
@@ -101,7 +101,7 @@ fromRawHeaderLine r =
            <$> ( (IdentityX25519 <$> eitherToMaybe (decodeX25519Identity t))
                  <|> (IdentityXWing <$> eitherToMaybe (decodeXWingIdentity t))
                )
-    "passphrase" -> Just . HeaderLinePassphrase . Passphrase $ BA.convert rhlValue
+    "passphrase" -> HeaderLinePassphrase <$> mkPassphrase (BA.convert rhlValue)
     "armored" ->
       Just $
         case rhlValue of
@@ -245,7 +245,10 @@ toHeader h =
     defaultIdentity =
       IdentityScrypt $
         ScryptIdentity
-          { siPassphrase = Passphrase "aaaa"
+          { siPassphrase =
+              case mkPassphrase "aaaa" of
+                Nothing -> error "defaultIdentity: impossible: empty passphrase"
+                Just p -> p
           , siMaxWorkFactor = maxBound
           }
 

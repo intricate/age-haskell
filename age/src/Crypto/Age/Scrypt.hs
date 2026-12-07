@@ -3,12 +3,15 @@
 -- | @scrypt@-related types and utilities.
 module Crypto.Age.Scrypt
   ( -- * Passphrase
-    Passphrase (..)
+    Passphrase (Passphrase)
+  , unPassphrase
+  , mkPassphrase
 
     -- * Salt
   , Salt (Salt)
   , bytesToSalt
   , saltToBytes
+  , generateSalt
 
     -- * Work factor
   , WorkFactor (WorkFactor)
@@ -16,12 +19,16 @@ module Crypto.Age.Scrypt
   , mkWorkFactor
   , workFactorBuilder
   , workFactorParser
+  , defaultWorkFactor
+  , defaultMaxWorkFactor
   ) where
 
 import Control.Monad ( when )
+import qualified Crypto.Random as Crypto
 import Data.Attoparsec.ByteString ( Parser, endOfInput, peekWord8' )
 import Data.Attoparsec.ByteString.Char8 ( decimal )
 import Data.ByteArray ( ScrubbedBytes )
+import qualified Data.ByteArray as BA
 import Data.ByteString ( ByteString )
 import qualified Data.ByteString as BS
 import Data.ByteString.Builder ( Builder )
@@ -33,9 +40,22 @@ import Prelude
 --
 -- Note that this type's 'Eq' instance performs a constant-time equality
 -- check.
-newtype Passphrase = Passphrase
+newtype Passphrase = MkPassphrase
   { unPassphrase :: ScrubbedBytes }
   deriving newtype (Show, Eq)
+
+pattern Passphrase :: ScrubbedBytes -> Passphrase
+pattern Passphrase bs <- MkPassphrase bs
+
+{-# COMPLETE Passphrase #-}
+
+-- | Construct a 'Passphrase'.
+--
+-- An empty passphrase is rejected with 'Nothing'.
+mkPassphrase :: ScrubbedBytes -> Maybe Passphrase
+mkPassphrase bs
+  | BA.null bs = Nothing
+  | otherwise = Just (MkPassphrase bs)
 
 -- | @scrypt@ salt.
 newtype Salt = MkSalt
@@ -60,13 +80,20 @@ bytesToSalt bs
 saltToBytes :: Salt -> ByteString
 saltToBytes = unSalt
 
+-- | Randomly generate a 'Salt' from the operating system's CSPRNG.
+generateSalt :: IO Salt
+generateSalt = MkSalt <$> Crypto.getRandomBytes 16
+
 -- | Minimum work factor (@1@).
 minWorkFactor :: Word8
 minWorkFactor = 1
 
--- | Maximum work factor (@64@).
+-- | Maximum work factor (@30@).
+--
+-- This matches the Go reference implementation. Higher values would make
+-- @scrypt@ allocate an impractical amount of memory.
 maxWorkFactor :: Word8
-maxWorkFactor = 64
+maxWorkFactor = 30
 
 -- | @scrypt@ \"work factor\" (as it is referred to in the age specification).
 --
@@ -89,7 +116,7 @@ pattern WorkFactor w8 <- MkWorkFactor w8
 
 -- | Construct a 'WorkFactor' value.
 --
--- If the provided value is @0@ or greater than @64@, this function will return
+-- If the provided value is @0@ or greater than @30@, this function will return
 -- 'Nothing'.
 mkWorkFactor :: Word8 -> Maybe WorkFactor
 mkWorkFactor w8
@@ -111,6 +138,19 @@ workFactorParser = do
   parsedDigits <- decimal <* endOfInput :: Parser Integer
   when (parsedDigits <= 0) $
     fail "expected integer greater than 0"
-  when (parsedDigits > 64) $
-    fail "expected integer less than 65"
+  when (parsedDigits > fromIntegral maxWorkFactor) $
+    fail ("expected integer no greater than " <> show maxWorkFactor)
   pure $ MkWorkFactor (fromIntegral parsedDigits)
+
+-- | Default work factor used when encrypting (@18@).
+--
+-- This matches the Go reference implementation, which targets about one
+-- second on a modern machine.
+defaultWorkFactor :: WorkFactor
+defaultWorkFactor = MkWorkFactor 18
+
+-- | Default maximum work factor accepted when decrypting (@22@).
+--
+-- This matches the Go reference implementation.
+defaultMaxWorkFactor :: WorkFactor
+defaultMaxWorkFactor = MkWorkFactor 22

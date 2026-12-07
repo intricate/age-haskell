@@ -4,6 +4,7 @@ module Crypto.Age.Identity
 
     -- ** @scrypt@
   , ScryptIdentity (..)
+  , mkScryptIdentity
 
     -- ** X25519
   , X25519Identity (..)
@@ -36,7 +37,7 @@ import Crypto.Age.Internal.MlKem768X25519.Kem
   , kemDecapToEncap
   )
 import Crypto.Age.Recipient ( X25519Recipient (..), XWingRecipient (..) )
-import Crypto.Age.Scrypt ( Passphrase, WorkFactor )
+import Crypto.Age.Scrypt ( Passphrase, WorkFactor, defaultMaxWorkFactor )
 import qualified Crypto.Error as Crypto
 import qualified Crypto.PubKey.Curve25519 as Curve25519
 import Data.Bifunctor ( first )
@@ -53,6 +54,16 @@ data ScryptIdentity = ScryptIdentity
   , -- | Maximum work factor permitted for this identity.
     siMaxWorkFactor :: !WorkFactor
   } deriving stock (Show, Eq)
+
+-- | Construct a 'ScryptIdentity' with the default maximum work factor.
+--
+-- See 'defaultMaxWorkFactor'.
+mkScryptIdentity :: Passphrase -> ScryptIdentity
+mkScryptIdentity p =
+  ScryptIdentity
+    { siPassphrase = p
+    , siMaxWorkFactor = defaultMaxWorkFactor
+    }
 
 -- | [X25519 identity](https://github.com/C2SP/C2SP/blob/91935d7157cb3860351ffebbad1e6f6153e8efc8/age.md#the-x25519-recipient-type).
 --
@@ -95,10 +106,13 @@ x25519IdentityBech32Hrp =
 
 -- | Encode an 'X25519Identity' as
 -- [Bech32](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki).
-encodeX25519Identity :: X25519Identity -> Either Bech32.EncodingError Text
+--
+-- The encoded key always fits within the BIP173 length limit, so this cannot
+-- fail.
+encodeX25519Identity :: X25519Identity -> Text
 encodeX25519Identity i =
-  T.toUpper
-    <$> Bech32.encode
+  T.toUpper $
+    Bech32.encodeLenient
       x25519IdentityBech32Hrp
       (Bech32.dataPartFromBytes . BA.convert $ x25519IdentityToBytes i)
 
@@ -169,10 +183,13 @@ xWingIdentityBech32Hrp =
 
 -- | Encode an 'XWingIdentity' as
 -- [Bech32](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki).
-encodeXWingIdentity :: XWingIdentity -> Either Bech32.EncodingError Text
+--
+-- The encoded key always fits within the BIP173 length limit, so this cannot
+-- fail.
+encodeXWingIdentity :: XWingIdentity -> Text
 encodeXWingIdentity i =
-  T.toUpper
-    <$> Bech32.encode
+  T.toUpper $
+    Bech32.encodeLenient
       xWingIdentityBech32Hrp
       (Bech32.dataPartFromBytes . BA.convert $ xWingIdentityToBytes i)
 

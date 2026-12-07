@@ -4,6 +4,7 @@ module Crypto.Age.Recipient
     Recipients (..)
     -- * @scrypt@
   , ScryptRecipient (..)
+  , mkScryptRecipient
     -- * X25519
   , X25519Recipient (..)
   , bytesToX25519Recipient
@@ -24,7 +25,7 @@ import qualified Codec.Binary.Bech32 as Bech32
 import Control.Monad ( when )
 import Crypto.Age.Internal.MlKem768X25519.Kem
   ( KemEncapKey, bytesToKemEncapKey, kemEncapKeyToBytes )
-import Crypto.Age.Scrypt ( Passphrase, Salt, WorkFactor )
+import Crypto.Age.Scrypt ( Passphrase, WorkFactor, defaultWorkFactor )
 import qualified Crypto.Error as Crypto
 import qualified Crypto.PubKey.Curve25519 as Curve25519
 import Data.Bifunctor ( first )
@@ -38,11 +39,19 @@ import Prelude
 data ScryptRecipient = ScryptRecipient
   { -- | Passphrase.
     srPassphrase :: !Passphrase
-  , -- | Salt.
-    srSalt :: !Salt
   , -- | @scrypt@ work factor.
     srWorkFactor :: !WorkFactor
   } deriving stock (Show, Eq)
+
+-- | Construct a 'ScryptRecipient' with the default work factor.
+--
+-- See 'defaultWorkFactor'.
+mkScryptRecipient :: Passphrase -> ScryptRecipient
+mkScryptRecipient p =
+  ScryptRecipient
+    { srPassphrase = p
+    , srWorkFactor = defaultWorkFactor
+    }
 
 -- | [X25519 recipient](https://github.com/C2SP/C2SP/blob/91935d7157cb3860351ffebbad1e6f6153e8efc8/age.md#the-x25519-recipient-type).
 newtype X25519Recipient = X25519Recipient
@@ -74,9 +83,12 @@ x25519RecipientBech32Hrp =
 
 -- | Encode an 'X25519Recipient' as
 -- [Bech32](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki).
-encodeX25519Recipient :: X25519Recipient -> Either Bech32.EncodingError Text
+--
+-- The encoded key always fits within the BIP173 length limit, so this cannot
+-- fail.
+encodeX25519Recipient :: X25519Recipient -> Text
 encodeX25519Recipient r =
-  Bech32.encode
+  Bech32.encodeLenient
     x25519RecipientBech32Hrp
     (Bech32.dataPartFromBytes $ x25519RecipientToBytes r)
 
@@ -92,8 +104,8 @@ data DecodeX25519RecipientError
       !Bech32.HumanReadablePart
   | -- | Invalid Bech32 data part.
     DecodeX25519RecipientInvalidDataPartError
-  | -- | Invalid Curve25519 secret key size.
-    DecodeX25519RecipientInvalidSecretKeySizeError
+  | -- | Invalid Curve25519 public key size.
+    DecodeX25519RecipientInvalidPublicKeySizeError
   deriving stock (Show, Eq)
 
 -- | Decode an 'X25519Recipient' from
@@ -109,7 +121,7 @@ decodeX25519Recipient t = do
       Nothing -> Left DecodeX25519RecipientInvalidDataPartError
       Just bs -> Right bs
   case bytesToX25519Recipient dpBs of
-    Nothing -> Left DecodeX25519RecipientInvalidSecretKeySizeError
+    Nothing -> Left DecodeX25519RecipientInvalidPublicKeySizeError
     Just r -> Right r
 
 -- | [X-Wing recipient](https://c2sp.org/age@v1.1.0).
