@@ -20,7 +20,7 @@ category:            Cryptography
 homepage:            https://github.com/intricate/age-haskell
 bug-reports:         https://github.com/intricate/age-haskell/issues
 build-type:          Simple
-tested-with:         GHC == 9.4.8, GHC == 9.6.7, GHC == 9.8.4, GHC == 9.10.3, GHC == 9.12.4
+tested-with:         GHC == 9.6.7, GHC == 9.8.4, GHC == 9.10.3, GHC == 9.12.4
 extra-source-files:
   README.md
   test/golden/**/*.bin
@@ -72,7 +72,7 @@ library
                        Data.Conduit.Base64
                        Data.List.Compat
 
-  build-depends:       base >= 4.17 && < 4.22
+  build-depends:       base >= 4.18 && < 4.22
                      , attoparsec >= 0.14.1 && < 0.15
                      , base64 >= 0.4 && < 1.1
                      , bech32 >= 1.1.1 && < 1.2
@@ -134,7 +134,7 @@ test-suite age-test
                        Test.Gen
                        Test.Golden
 
-  build-depends:       base >= 4.17 && < 4.22
+  build-depends:       base >= 4.18 && < 4.22
                      , aeson
                      , age
                      , attoparsec
