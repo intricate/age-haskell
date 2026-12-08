@@ -603,6 +603,10 @@ data DecryptError
 --
 -- Errors are returned in the stream. For a variant that only returns errors
 -- after the pipeline is run, see 'conduitDecrypt'.
+--
+-- Plaintext is yielded as each chunk is authenticated, so a truncated or
+-- corrupted file can produce output before the error. Use 'sinkDecrypt' to
+-- get plaintext only after the whole file is verified.
 conduitDecryptEither ::
   Monad m =>
   NonEmpty Identity ->
@@ -664,6 +668,10 @@ conduitDecryptEither identities = do
 --
 -- Errors are returned after the pipeline is run. For a variant that includes
 -- errors in the stream, see 'conduitDecryptEither'.
+--
+-- Plaintext is yielded as each chunk is authenticated, so a truncated or
+-- corrupted file can produce output before the error. Use 'sinkDecrypt' to
+-- get plaintext only after the whole file is verified.
 conduitDecrypt ::
   Monad m =>
   NonEmpty Identity ->
