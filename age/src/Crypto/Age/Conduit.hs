@@ -1,4 +1,3 @@
-{-# LANGUAGE BangPatterns #-}
 {-# LANGUAGE LambdaCase #-}
 
 -- | Streaming encryption and decryption of age files.
@@ -390,16 +389,7 @@ sinkEncryptEither ::
   ConduitT ByteString o m (Either EncryptError ByteString)
 sinkEncryptEither recipients =
   conduitEncryptEither recipients
-    .| go mempty
-  where
-    go ::
-      Monad m =>
-      ByteString ->
-      ConduitT (Either EncryptError ByteString) o m (Either EncryptError ByteString)
-    go !acc = await >>= \case
-      Nothing -> pure (Right acc)
-      Just (Left err) -> pure (Left err)
-      Just (Right bs) -> go (acc <> bs)
+    .| sinkConcatEither
 
 -- | Stream and age encrypt a byte string.
 --
@@ -699,16 +689,7 @@ sinkDecryptEither ::
   ConduitT ByteString o m (Either DecryptError ByteString)
 sinkDecryptEither identities =
   conduitDecryptEither identities
-    .| go mempty
-  where
-    go ::
-      Monad m =>
-      ByteString ->
-      ConduitT (Either DecryptError ByteString) o m (Either DecryptError ByteString)
-    go !acc = await >>= \case
-      Nothing -> pure (Right acc)
-      Just (Left err) -> pure (Left err)
-      Just (Right bs) -> go (acc <> bs)
+    .| sinkConcatEither
 
 -- | Stream and decrypt an age file to a byte string.
 --
@@ -719,3 +700,19 @@ sinkDecrypt ::
   NonEmpty Identity ->
   ConduitT ByteString o (ExceptT DecryptError m) ByteString
 sinkDecrypt identities = exceptC (sinkDecryptEither identities)
+
+-------------------------------------------------------------------------------
+-- Helpers
+-------------------------------------------------------------------------------
+
+-- | Concatenate a stream of byte strings, stopping at the first error.
+sinkConcatEither :: Monad m => ConduitT (Either e ByteString) o m (Either e ByteString)
+sinkConcatEither = go []
+  where
+    -- Chunks are collected in reverse and concatenated once at the end.
+    -- Appending to the accumulated buffer on every chunk copies it each time,
+    -- which makes buffered encryption and decryption quadratic in file size.
+    go acc = await >>= \case
+      Nothing -> pure (Right (BS.concat (reverse acc)))
+      Just (Left err) -> pure (Left err)
+      Just (Right bs) -> go (bs : acc)

@@ -26,6 +26,9 @@
   and `UnwrapX25519StanzaInvalidAuthenticationTagError` no longer carry the
   expected and actual tag or MAC. The expected value could be used to forge
   input.
+- Fix quadratic buffering in `encrypt`, `decrypt`, `encryptLazy`,
+  `decryptLazy`, `sinkEncrypt`, and `sinkDecrypt`. They now scale linearly
+  with file size.
 - Export `Passphrase`, `mkPassphrase`, `WorkFactor`, `mkWorkFactor`,
   `defaultWorkFactor`, and `defaultMaxWorkFactor` from `Crypto.Age`.
 
