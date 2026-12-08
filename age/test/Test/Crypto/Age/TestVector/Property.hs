@@ -80,7 +80,7 @@ mkTestVectorProperty fileName = (fileName, prop)
             Just expectedPayloadDigest -> expectedPayloadDigest === Crypto.hash actualPayload
             Nothing -> fail "expected payload field in test vector file header"
         (ExpectNoMatch, Left (UnarmorOrDecryptDecryptError DecryptNoMatchingRecipientError)) -> pure ()
-        (ExpectHmacFailure, Left (UnarmorOrDecryptDecryptError (DecryptInvalidHeaderMacError _ _))) -> pure ()
+        (ExpectHmacFailure, Left (UnarmorOrDecryptDecryptError DecryptInvalidHeaderMacError)) -> pure ()
         (ExpectHeaderFailure, Left (UnarmorOrDecryptDecryptError (DecryptHeaderParseError _))) -> pure ()
         (ExpectHeaderFailure, Left (UnarmorOrDecryptDecryptError DecryptScryptStanzaNotAloneError)) -> pure ()
         (ExpectHeaderFailure, Left (UnarmorOrDecryptDecryptError (DecryptUnwrapStanzaError _))) -> pure ()

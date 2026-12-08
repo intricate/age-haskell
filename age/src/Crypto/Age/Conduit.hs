@@ -435,10 +435,6 @@ data DecryptPayloadChunkError
     DecryptPayloadChunkInvalidAuthenticationTagSizeError !Int
   | -- | Invalid @Poly1305@ authentication tag.
     DecryptPayloadChunkInvalidAuthenticationTagError
-      -- | Expected authentication tag.
-      !ByteString
-      -- | Actual authentication tag.
-      !ByteString
   deriving stock (Show, Eq)
 
 -- | Decrypt a chunk of an age file
@@ -493,7 +489,7 @@ decryptPayloadChunk payloadKey counter chunk = do
 
   when
     (expectedAuthTag /= actualAuthTag)
-    (Left $ DecryptPayloadChunkInvalidAuthenticationTagError (BA.convert expectedAuthTag) (BA.convert actualAuthTag))
+    (Left DecryptPayloadChunkInvalidAuthenticationTagError)
 
   case isFinalChunk of
     IsNotFinalChunk ->
@@ -609,10 +605,6 @@ data DecryptError
     DecryptNoMatchingRecipientError
   | -- | Invalid header MAC.
     DecryptInvalidHeaderMacError
-      -- | Expected header MAC.
-      !HeaderMac
-      -- | Actual header MAC.
-      !HeaderMac
   | -- | Error decrypting the file payload.
     DecryptDecryptPayloadError !DecryptPayloadError
   deriving stock (Show)
@@ -656,9 +648,8 @@ conduitDecryptEither identities = do
             -- However, the Rust implementation does the right thing:
             -- - https://github.com/str4d/rage/blob/d7c727aef96cc007e142f5b21c0d19210154b3c7/age/src/format.rs#L27-L33
             -- - https://github.com/str4d/rage/blob/d7c727aef96cc007e142f5b21c0d19210154b3c7/age/src/format.rs#L63-L74
-            let actualHeaderMac = computeHeaderMac fk hStanzas
-            if hMac /= actualHeaderMac
-              then yield (Left $ DecryptInvalidHeaderMacError hMac actualHeaderMac)
+            if hMac /= computeHeaderMac fk hStanzas
+              then yield (Left DecryptInvalidHeaderMacError)
               else
                 conduitDecryptPayload fk
                   .| C.map (bimap DecryptDecryptPayloadError plaintextPayloadChunkToBytes)

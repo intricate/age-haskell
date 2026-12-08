@@ -21,6 +21,11 @@
   which returns `Nothing` for empty input, matching Go age.
 - Lower the maximum `scrypt` work factor from 64 to 30, matching Go age.
   Files with a larger work factor fail to parse.
+- `DecryptPayloadChunkInvalidAuthenticationTagError`,
+  `DecryptInvalidHeaderMacError`, `UnwrapScryptStanzaInvalidAuthenticationTagError`,
+  and `UnwrapX25519StanzaInvalidAuthenticationTagError` no longer carry the
+  expected and actual tag or MAC. The expected value could be used to forge
+  input.
 - Export `Passphrase`, `mkPassphrase`, `WorkFactor`, `mkWorkFactor`,
   `defaultWorkFactor`, and `defaultMaxWorkFactor` from `Crypto.Age`.
 
