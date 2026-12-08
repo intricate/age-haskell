@@ -714,7 +714,9 @@ sinkDecrypt identities = exceptC (sinkDecryptEither identities)
 -------------------------------------------------------------------------------
 
 -- | Concatenate a stream of byte strings, stopping at the first error.
-sinkConcatEither :: Monad m => ConduitT (Either e ByteString) o m (Either e ByteString)
+sinkConcatEither ::
+  Monad m =>
+  ConduitT (Either e ByteString) o m (Either e ByteString)
 sinkConcatEither = go []
   where
     -- Chunks are collected in reverse and concatenated once at the end.

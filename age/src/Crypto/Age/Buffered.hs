@@ -65,7 +65,9 @@ decryptLazy identities ciphertext =
 
 -- | Collect a stream of byte strings into a lazy byte string, stopping at the
 -- first error.
-sinkLazyEither :: Monad m => ConduitT (Either e BS.ByteString) o m (Either e LBS.ByteString)
+sinkLazyEither ::
+  Monad m =>
+  ConduitT (Either e BS.ByteString) o m (Either e LBS.ByteString)
 sinkLazyEither = go []
   where
     -- Chunks are collected in reverse and turned into a lazy byte string once

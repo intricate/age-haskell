@@ -163,7 +163,12 @@ prop_conduitDecrypt_tamperedChunk = property $ do
             <> [flipByte byteIx chunk]
             <> drop (chunkIx + 1) chunks
 
-  case C.runConduitPure (C.yield tampered C..| sinkDecryptEither (NE.singleton (IdentityX25519 senderId))) of
+  let decrypted =
+        C.runConduitPure $
+          C.yield tampered
+            C..| sinkDecryptEither (NE.singleton (IdentityX25519 senderId))
+
+  case decrypted of
     Left (DecryptDecryptPayloadError (DecryptPayloadDecryptPayloadChunkError _ DecryptPayloadChunkInvalidAuthenticationTagError)) ->
       pure ()
     Left err -> fail $ "unexpected error: " <> show err
