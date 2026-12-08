@@ -27,7 +27,6 @@ import qualified Data.ByteString.Lazy as LBS
 import Data.Conduit ( ConduitT, await, runConduit, runConduitPure, yield, (.|) )
 import qualified Data.Conduit.Combinators as C
 import Data.List.NonEmpty ( NonEmpty )
-import Data.Sequences ( LazySequence )
 import Prelude
 
 -------------------------------------------------------------------------------
@@ -64,14 +63,17 @@ decryptLazy identities ciphertext =
 -- Helpers
 -------------------------------------------------------------------------------
 
+-- | Collect a stream of byte strings into a lazy byte string, stopping at the
+-- first error.
 sinkLazyEither ::
-  (Monad m, LazySequence lazy strict) =>
-  ConduitT (Either err strict) o m (Either err lazy)
-sinkLazyEither = go mempty
+  Monad m =>
+  ConduitT (Either e BS.ByteString) o m (Either e LBS.ByteString)
+sinkLazyEither = go []
   where
+    -- Chunks are collected in reverse and turned into a lazy byte string once
+    -- at the end. Appending lazy byte strings walks the accumulated chunk list
+    -- on every chunk, which is quadratic in the number of chunks.
     go acc = await >>= \case
-      Nothing -> pure (Right acc)
+      Nothing -> pure (Right (LBS.fromChunks (reverse acc)))
       Just (Left err) -> pure (Left err)
-      Just (Right bs) -> do
-        lbs <- yield bs .| C.sinkLazy
-        go (acc <> lbs)
+      Just (Right bs) -> go (bs : acc)

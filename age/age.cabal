@@ -109,6 +109,7 @@ test-suite age-test
                        -Wno-unticked-promoted-constructors
 
   other-modules:       Test.Crypto.Age.Armor
+                       Test.Crypto.Age.Buffered
                        Test.Crypto.Age.Conduit
                        Test.Crypto.Age.Header
                        Test.Crypto.Age.Header.Gen

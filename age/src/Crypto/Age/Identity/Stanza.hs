@@ -91,7 +91,7 @@ unwrapStanzas identity stanzas = go (Right Nothing) (NE.toList stanzas)
               -- The recipient's work factor exceeding the identity's
               -- configured maximum is not a fatal error.
               Right Nothing
-            Left (UnwrapScryptStanzaInvalidAuthenticationTagError _ _) ->
+            Left UnwrapScryptStanzaInvalidAuthenticationTagError ->
               -- Failure to verify the authentication tag is not a fatal error.
               --
               -- This error essentially just indicates that decryption has
@@ -104,7 +104,7 @@ unwrapStanzas identity stanzas = go (Right Nothing) (NE.toList stanzas)
             Left (UnwrapX25519StanzaParseX25519StanzaError (ParseX25519StanzaInvalidTagError _ _)) ->
               -- This is not a X25519 recipient stanza.
               Right Nothing
-            Left (UnwrapX25519StanzaInvalidAuthenticationTagError _ _) ->
+            Left UnwrapX25519StanzaInvalidAuthenticationTagError ->
               -- Failure to verify the authentication tag is not a fatal error.
               --
               -- This error essentially just indicates that decryption has
@@ -167,10 +167,6 @@ data UnwrapScryptStanzaError
     UnwrapScryptStanzaInvalidAuthenticationTagSizeError !Int
   | -- | Invalid @Poly1305@ authentication tag.
     UnwrapScryptStanzaInvalidAuthenticationTagError
-      -- | Expected authentication tag.
-      !ByteString
-      -- | Actual authentication tag.
-      !ByteString
   | -- | Decrypted file key is invalid.
     UnwrapScryptStanzaInvalidFileKeyError
   deriving stock (Show, Eq)
@@ -241,7 +237,7 @@ unwrapScryptStanza i s = do
 
   when
     (expectedAuthTag /= actualAuthTag)
-    (Left $ UnwrapScryptStanzaInvalidAuthenticationTagError (BA.convert expectedAuthTag) (BA.convert actualAuthTag))
+    (Left UnwrapScryptStanzaInvalidAuthenticationTagError)
 
   case bytesToFileKey plaintext of
     Nothing -> Left UnwrapScryptStanzaInvalidFileKeyError
@@ -266,10 +262,6 @@ data UnwrapX25519StanzaError
     UnwrapX25519StanzaAllZeroSharedSecretError
   | -- | Invalid @Poly1305@ authentication tag.
     UnwrapX25519StanzaInvalidAuthenticationTagError
-      -- | Expected authentication tag.
-      !ScrubbedBytes
-      -- | Actual authentication tag.
-      !ScrubbedBytes
   | -- | Decrypted file key is invalid.
     UnwrapX25519StanzaInvalidFileKeyError
   deriving stock (Show, Eq)
@@ -337,7 +329,7 @@ unwrapX25519Stanza (X25519Identity sk) s = do
 
   when
     (expectedAuthTag /= actualAuthTag)
-    (Left $ UnwrapX25519StanzaInvalidAuthenticationTagError (BA.convert expectedAuthTag) (BA.convert actualAuthTag))
+    (Left UnwrapX25519StanzaInvalidAuthenticationTagError)
 
   case bytesToFileKey plaintext of
     Nothing -> Left UnwrapX25519StanzaInvalidFileKeyError

@@ -6,7 +6,10 @@ module Test.Crypto.Age.Conduit
   ) where
 
 import Crypto.Age.Conduit
-  ( RecipientEncryptionParams (..)
+  ( DecryptError (..)
+  , DecryptPayloadChunkError (..)
+  , DecryptPayloadError (..)
+  , RecipientEncryptionParams (..)
   , conduitEncryptEitherPure
   , decryptPayloadChunk
   , encryptPayloadChunk
@@ -20,6 +23,7 @@ import Crypto.Age.Internal.MlKem768X25519.Kem
 import Crypto.Age.Recipient ( Recipients (..), ScryptRecipient (..) )
 import Crypto.Age.Scrypt ( WorkFactor (..) )
 import qualified Data.ByteArray as BA
+import Data.Bits ( xor )
 import qualified Data.ByteString as BS
 import qualified Data.Conduit as C
 import qualified Data.Conduit.List as CL
@@ -120,6 +124,60 @@ prop_roundTrip_conduitEncryptDecrypt = property $ do
           Nothing -> pure (Right acc)
           Just (Left err) -> pure (Left err)
           Just (Right bs) -> go (acc <> bs)
+
+-- | Test that flipping a byte in any payload chunk fails decryption with
+-- 'DecryptPayloadChunkInvalidAuthenticationTagError'.
+prop_conduitDecrypt_tamperedChunk :: Property
+prop_conduitDecrypt_tamperedChunk = property $ do
+  senderId <- forAll genX25519Identity
+  ephemeralId <- forAll genX25519Identity
+  fileKey <- forAllWith unsafeRenderFileKey genFileKey
+  payloadKeyNonce <- forAll genPayloadKeyNonce
+  -- Up to three chunks. The content doesn't matter, only the length.
+  plaintextLen <- forAll $ Gen.int (Range.constant 0 (2 * 64 * 1024 + 100))
+  let recipientParams =
+        RecipientEncryptionParamsX25519
+          (NE.singleton (toX25519Recipient senderId, ephemeralId))
+
+      encrypted =
+        C.runConduitPure $
+          C.yield (BS.replicate plaintextLen 0x61)
+            C..| conduitEncryptEitherPure recipientParams fileKey payloadKeyNonce
+            C..| CL.consume
+
+  -- Encryption yields the header, then the payload nonce, then one value per
+  -- payload chunk.
+  (header, nonce, chunks) <-
+    case sequence encrypted of
+      Right (h : n : cs@(_ : _)) -> pure (h, n, cs)
+      Right _ -> fail "expected a header, a nonce, and at least one chunk"
+      Left err -> fail $ "failed to encrypt plaintext: " <> show err
+
+  chunkIx <- forAll $ Gen.int (Range.constant 0 (length chunks - 1))
+  let chunk = chunks !! chunkIx
+  byteIx <- forAll $ Gen.int (Range.constant 0 (BS.length chunk - 1))
+  let tampered =
+        BS.concat $
+          [header, nonce]
+            <> take chunkIx chunks
+            <> [flipByte byteIx chunk]
+            <> drop (chunkIx + 1) chunks
+
+  let decrypted =
+        C.runConduitPure $
+          C.yield tampered
+            C..| sinkDecryptEither (NE.singleton (IdentityX25519 senderId))
+
+  case decrypted of
+    Left (DecryptDecryptPayloadError (DecryptPayloadDecryptPayloadChunkError _ DecryptPayloadChunkInvalidAuthenticationTagError)) ->
+      pure ()
+    Left err -> fail $ "unexpected error: " <> show err
+    Right _ -> fail "decrypted a tampered chunk"
+  where
+    flipByte :: Int -> BS.ByteString -> BS.ByteString
+    flipByte i bs =
+      let (before, after) = BS.splitAt i bs
+      in before <> BS.map (`xor` 0x01) (BS.take 1 after) <> BS.drop 1 after
 
 -- | Test that 'mkRecipientEncryptionParams' generates a fresh salt each time
 -- for the same 'ScryptRecipient'.
