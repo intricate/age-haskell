@@ -1,9 +1,12 @@
+{-# LANGUAGE PatternSynonyms #-}
+
 -- | age file header.
 module Crypto.Age.Header
   ( -- * Header
     Header (..)
   , headerBuilder
   , headerParser
+  , headerParserWithMacInput
     -- ** Stanza
   , Stanza (..)
   , stanzaBuilder
@@ -13,6 +16,9 @@ module Crypto.Age.Header
   , computeHeaderMac
   , headerMacBuilder
   , headerMacParser
+  , HeaderMacInput (HeaderMacInput)
+  , unHeaderMacInput
+  , computeHeaderMacFromInput
   ) where
 
 import Control.Monad ( void )
@@ -21,7 +27,7 @@ import qualified Crypto.Hash as Crypto
 import qualified Crypto.KDF.HKDF as HKDF
 import qualified Crypto.MAC.HMAC as Crypto
 import Data.Attoparsec.ByteString
-  ( Parser, many', many1', sepBy1', string, take, takeWhile1 )
+  ( Parser, many', many1', match, sepBy1', string, take, takeWhile1 )
 import Data.Attoparsec.ByteString.Base64 ( takeMNBase64Chars, takeNBase64Chars )
 import Data.Attoparsec.ByteString.Char8 ( char8 )
 import Data.ByteArray ( ScrubbedBytes, constEq )
@@ -168,22 +174,36 @@ instance Eq HeaderMac where
 
 -- | Compute the 'HeaderMac' for a 'Header' which would contain the provided 'Stanza's.
 computeHeaderMac :: FileKey -> NonEmpty Stanza -> HeaderMac
-computeHeaderMac fk stanzas = do
-  let info :: ByteString
-      info = "header"
+computeHeaderMac fk stanzas =
+  computeHeaderMacFromInput fk . MkHeaderMacInput $
+    BS.toStrict . Builder.toLazyByteString $
+      headerBuilder' (PartialHeader stanzas) Nothing
 
-      prk :: HKDF.PRK Crypto.SHA256
-      prk = HKDF.extract BS.empty (fileKeyToBytes fk)
+-- | Header bytes covered by the header MAC.
+--
+-- These run from the version line up to and including the @---@ mark.
+newtype HeaderMacInput = MkHeaderMacInput
+  { unHeaderMacInput :: ByteString }
+  deriving newtype (Show, Eq)
 
-      hmacKey :: ScrubbedBytes
-      hmacKey = HKDF.expand prk info 32
+pattern HeaderMacInput :: ByteString -> HeaderMacInput
+pattern HeaderMacInput bs <- MkHeaderMacInput bs
 
-      partialHeaderBs :: ByteString
-      partialHeaderBs =
-        BS.toStrict . Builder.toLazyByteString $
-          headerBuilder' (PartialHeader stanzas) Nothing
+{-# COMPLETE HeaderMacInput #-}
 
-  HeaderMac (Crypto.hmac hmacKey partialHeaderBs)
+-- | Compute the 'HeaderMac' over a 'HeaderMacInput'.
+computeHeaderMacFromInput :: FileKey -> HeaderMacInput -> HeaderMac
+computeHeaderMacFromInput fk (MkHeaderMacInput macInput) =
+  HeaderMac (Crypto.hmac hmacKey macInput)
+  where
+    info :: ByteString
+    info = "header"
+
+    prk :: HKDF.PRK Crypto.SHA256
+    prk = HKDF.extract BS.empty (fileKeyToBytes fk)
+
+    hmacKey :: ScrubbedBytes
+    hmacKey = HKDF.expand prk info 32
 
 headerMacMark :: ByteString
 headerMacMark = "---"
@@ -197,8 +217,11 @@ headerMacBuilder (HeaderMac h) =
     <> Builder.byteString (encodeBase64StdUnpadded . BA.convert $ Crypto.hmacGetDigest h)
 
 headerMacParser :: Parser HeaderMac
-headerMacParser = do
-  void $ string headerMacBegin
+headerMacParser = string headerMacBegin *> headerMacDigestParser
+
+-- | Parse the base64-encoded digest that follows @--- @.
+headerMacDigestParser :: Parser HeaderMac
+headerMacDigestParser = do
   macBs <- base64UnpaddedParser 43
   case Crypto.digestFromByteString macBs of
     Nothing -> fail "invalid header HMAC"
@@ -250,16 +273,27 @@ headerBuilder h@Header{hMac} =
 
 -- | 'Header' parser.
 headerParser :: Parser Header
-headerParser = do
-  void $ string headerVersionLine
-  stanzas <- many1' stanzaParser
+headerParser = snd <$> headerParserWithMacInput
+
+-- | 'Header' parser that also returns the bytes covered by the header MAC.
+headerParserWithMacInput :: Parser (HeaderMacInput, Header)
+headerParserWithMacInput = do
+  (macInputBs, stanzas) <-
+    match $
+      string headerVersionLine
+        *> many1' stanzaParser
+        <* string headerMacMark
   nonEmptyStanzas <-
     case NE.nonEmpty stanzas of
       Nothing -> fail "expecting one or more recipient stanzas"
       Just x -> pure x
-  mac <- headerMacParser
+  void $ char8 ' '
+  mac <- headerMacDigestParser
   void $ char8 '\n'
-  pure Header
-    { hStanzas = nonEmptyStanzas
-    , hMac = mac
-    }
+  pure
+    ( MkHeaderMacInput macInputBs
+    , Header
+        { hStanzas = nonEmptyStanzas
+        , hMac = mac
+        }
+    )

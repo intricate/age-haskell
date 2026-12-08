@@ -29,6 +29,10 @@
 - Fix quadratic buffering in `encrypt`, `decrypt`, `encryptLazy`,
   `decryptLazy`, `sinkEncrypt`, and `sinkDecrypt`. They now scale linearly
   with file size.
+- Verify the header MAC over the header bytes as read instead of a
+  re-serialization of the parsed header. Add `HeaderMacInput`,
+  `headerParserWithMacInput`, and `computeHeaderMacFromInput` to
+  `Crypto.Age.Header`.
 - Export `Passphrase`, `mkPassphrase`, `WorkFactor`, `mkWorkFactor`,
   `defaultWorkFactor`, and `defaultMaxWorkFactor` from `Crypto.Age`.
 

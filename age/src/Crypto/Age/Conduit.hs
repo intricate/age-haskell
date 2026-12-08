@@ -35,10 +35,12 @@ import Control.Monad.Trans.Class ( MonadTrans (lift) )
 import Crypto.Age.Header
   ( Header (..)
   , HeaderMac
+  , HeaderMacInput
   , Stanza (..)
   , computeHeaderMac
+  , computeHeaderMacFromInput
   , headerBuilder
-  , headerParser
+  , headerParserWithMacInput
   )
 import Crypto.Age.Identity
   ( Identity, X25519Identity (..), generateX25519Identity )
@@ -405,9 +407,11 @@ sinkEncrypt recipients = exceptC (sinkEncryptEither recipients)
 -- Decryption
 -------------------------------------------------------------------------------
 
--- | Stream and parse an age file 'Header'.
-sinkParseHeader :: Monad m => ConduitT ByteString o m (Either ParseError Header)
-sinkParseHeader = sinkParserEither headerParser
+-- | Stream and parse an age file 'Header' along with its MAC input bytes.
+sinkParseHeader ::
+  Monad m =>
+  ConduitT ByteString o m (Either ParseError (HeaderMacInput, Header))
+sinkParseHeader = sinkParserEither headerParserWithMacInput
 
 -- | Stream and parse an age file
 -- [payload](https://github.com/C2SP/C2SP/blob/91935d7157cb3860351ffebbad1e6f6153e8efc8/age.md#payload)
@@ -615,7 +619,7 @@ conduitDecryptEither identities = do
   headerRes <- first DecryptHeaderParseError <$> sinkParseHeader
   case headerRes of
     Left err -> yield (Left err)
-    Right Header{hStanzas, hMac}
+    Right (macInput, Header{hStanzas, hMac})
       | hasScryptStanza hStanzas && (length hStanzas > 1) ->
         -- If it looks like there's an scrypt recipient stanza in the header,
         -- check that it is the /only/ stanza (as described in the age
@@ -632,17 +636,8 @@ conduitDecryptEither identities = do
         case unwrapStanzasWithIdentities identities hStanzas of
           Left err -> yield (Left $ DecryptUnwrapStanzaError err)
           Right Nothing -> yield (Left DecryptNoMatchingRecipientError)
-          Right (Just fk) -> do
-            -- TODO: Instead of 'computeHeaderMac', we should instead compute
-            -- the HMAC on the /actual/ serialized bytes of the parsed header.
-            --
-            -- The Go implementation of age does the same thing that we do:
-            -- https://github.com/FiloSottile/age/blob/3d91014ea095e8d70f7c6c4833f89b53a96e0832/primitives.go#L52-L63
-            --
-            -- However, the Rust implementation does the right thing:
-            -- - https://github.com/str4d/rage/blob/d7c727aef96cc007e142f5b21c0d19210154b3c7/age/src/format.rs#L27-L33
-            -- - https://github.com/str4d/rage/blob/d7c727aef96cc007e142f5b21c0d19210154b3c7/age/src/format.rs#L63-L74
-            if hMac /= computeHeaderMac fk hStanzas
+          Right (Just fk) ->
+            if hMac /= computeHeaderMacFromInput fk macInput
               then yield (Left DecryptInvalidHeaderMacError)
               else
                 conduitDecryptPayload fk
