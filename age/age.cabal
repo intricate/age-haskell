@@ -152,6 +152,30 @@ test-suite age-test
                      , ram
                      , text
 
+benchmark age-bench
+  default-language:    Haskell2010
+  type:                exitcode-stdio-1.0
+  main-is:             Main.hs
+  hs-source-dirs:      bench
+  default-extensions:  DerivingStrategies
+                       GeneralizedNewtypeDeriving
+                       NamedFieldPuns
+                       NoImplicitPrelude
+                       OverloadedStrings
+
+  ghc-options:         -Wall
+                       -Wcompat
+                       -Wunused-packages
+                       -rtsopts
+
+  build-depends:       base
+                     , age
+                     , bytestring
+                     , conduit
+                     , deepseq
+                     , mtl
+                     , tasty-bench >= 0.5 && < 0.6
+
 source-repository head
   type:     git
   location: git://github.com/intricate/age-haskell.git

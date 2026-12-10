@@ -17,3 +17,4 @@ test-show-details: direct
 
 package age
   tests: True
+  benchmarks: True
