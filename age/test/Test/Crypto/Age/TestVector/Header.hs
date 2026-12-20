@@ -24,7 +24,8 @@ import Data.Attoparsec.ByteString.Char8
 import Data.Base16.Types ( Base16, assertBase16 )
 import qualified Data.ByteArray as BA
 import Data.ByteString ( ByteString )
-import Data.ByteString.Base16 ( decodeBase16Untyped, isValidBase16 )
+import Data.ByteString.Base16 ( decodeBase16Untyped )
+import Data.Either ( isRight )
 import qualified Data.Foldable as F
 import Data.List.NonEmpty ( NonEmpty )
 import qualified Data.List.NonEmpty as NE
@@ -108,7 +109,7 @@ fromRawHeaderLine r =
           "yes" -> HeaderLineArmored True
           _ -> HeaderLineArmored False
     "file key" ->
-      if isValidBase16 rhlValue
+      if isRight (decodeBase16Untyped rhlValue)
         then Just $ HeaderLineFileKey (assertBase16 rhlValue)
         else Nothing
     "comment" -> Just $ HeaderLineComment (TE.decodeUtf8 rhlValue)
