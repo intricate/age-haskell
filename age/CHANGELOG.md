@@ -1,6 +1,6 @@
 # ChangeLog for age
 
-## Unreleased
+## 0.1.0.0 -- 2026-12-22
 
 - Add `mlkem768x25519` (X-Wing) post-quantum recipient support from
   [age v1.1.0](https://c2sp.org/age@v1.1.0).
@@ -10,11 +10,13 @@
   X-Wing constructors.
 - Rename `DecodeX25519RecipientInvalidSecretKeySizeError` to
   `DecodeX25519RecipientInvalidPublicKeySizeError`.
-- `encodeX25519Recipient`, `encodeX25519Identity`, and `encodeXWingIdentity`
-  return `Text` instead of `Either Bech32.EncodingError Text`. Encoding can't
-  fail for keys of these sizes.
+- `encodeX25519Recipient` and `encodeX25519Identity` return `Text` instead of
+  `Either Bech32.EncodingError Text`. Encoding can't fail for keys of these
+  sizes.
 - Fix salt reuse for `scrypt` recipients. `ScryptRecipient` no longer holds a
   salt. A fresh one is generated for each encryption, as the spec requires.
+- `wrapFileKeyForScryptRecipient` takes the `Salt` as its first argument. Add
+  `generateSalt` to `Crypto.Age.Scrypt`.
 - Add `mkScryptRecipient` and `mkScryptIdentity`, which default the work
   factor to 18 and the maximum work factor to 22, matching Go age.
 - Reject empty passphrases. `Passphrase` is now built with `mkPassphrase`,
@@ -35,6 +37,11 @@
   `Crypto.Age.Header`.
 - Export `Passphrase`, `mkPassphrase`, `WorkFactor`, `mkWorkFactor`,
   `defaultWorkFactor`, and `defaultMaxWorkFactor` from `Crypto.Age`.
+- Expose `Crypto.Age.Internal.MlKem768X25519.Kem` and
+  `Crypto.Age.Internal.MlKem768X25519.Hpke`. They may change without a major
+  version bump.
+- Drop support for GHC 9.4. `base >= 4.18` is now required.
+- Support GHC 9.14 (`base` 4.22).
 
 ## 0.0.1.0 -- 2025-09-15
 
