@@ -1,6 +1,6 @@
 cabal-version:       3.4
 name:                age
-version:             0.0.1.0
+version:             0.1.0.0
 synopsis:            Actually Good Encryption
 description:
   Haskell implementation of
@@ -178,4 +178,4 @@ benchmark age-bench
 
 source-repository head
   type:     git
-  location: git://github.com/intricate/age-haskell.git
+  location: https://github.com/intricate/age-haskell.git
